@@ -1,0 +1,299 @@
+<title>Мастерская «Рейка»</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Golos+Text:wght@400;500;600&display=swap">
+<style>
+/* Layout: drawing-board hero with a live kitchen elevation, then calm single-column sections */
+:root{
+  --bg:#f3f4f1; --surface:#ffffff; --fg:#1d2420; --muted:#5d6862; --line:#d5dad5;
+  --accent:#2f5d50; --accent-fg:#ffffff; --oak:#c49a63; --demo:#fff3c4; --demo-fg:#5a4500;
+  --display:"Unbounded", "Arial Black", system-ui, sans-serif;
+  --body:"Golos Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141917; --surface:#1c2320; --fg:#e8ece9; --muted:#9aa59f; --line:#2f3934;
+  --accent:#7fbfa9; --accent-fg:#0e1513; --oak:#d2ab76; --demo:#3a3215; --demo-fg:#f2dd9a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141917; --surface:#1c2320; --fg:#e8ece9; --muted:#9aa59f; --line:#2f3934;
+  --accent:#7fbfa9; --accent-fg:#0e1513; --oak:#d2ab76; --demo:#3a3215; --demo-fg:#f2dd9a; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.55;margin:0}
+.wrap{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.15;text-wrap:balance;margin:0}
+h1{font-size:clamp(28px,4.4vw,48px)}
+h2{font-size:clamp(22px,3vw,32px)}
+h3{font-size:17px;font-weight:500}
+p{margin:0}
+.muted{color:var(--muted)}
+.eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
+a{color:inherit}
+button,.btn{font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.demo-bar{background:var(--demo);color:var(--demo-fg);font-size:13px;text-align:center}
+.demo-bar .wrap{padding-block:8px}
+
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-block:18px}
+.logo{font-family:var(--display);font-weight:700;font-size:20px;display:flex;align-items:center;gap:10px}
+.logo i{display:inline-block;width:26px;height:26px;background:repeating-linear-gradient(90deg,var(--oak) 0 5px,transparent 5px 8px);border-radius:3px}
+.phone{font-weight:600;font-variant-numeric:tabular-nums;user-select:all}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:10px;padding:13px 20px;font-weight:600;text-decoration:none}
+.btn-primary{background:var(--accent);color:var(--accent-fg)}
+.btn-ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+
+/* hero */
+.hero .wrap{display:grid;grid-template-columns:1fr 1.1fr;gap:40px;align-items:center;padding-block:32px 56px}
+.hero-text{display:grid;gap:20px;min-width:0}
+.hero-text .lead{font-size:18px;color:var(--muted);max-width:34em}
+.facts{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px}
+.facts b{font-variant-numeric:tabular-nums}
+.ctas{display:flex;flex-wrap:wrap;gap:12px}
+
+.board{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;display:grid;gap:18px;min-width:0;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:24px 24px;background-position:-1px -1px}
+.board-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--surface);padding:4px 8px;border-radius:6px;justify-self:start}
+.board-head span{font-size:13px;color:var(--muted)}
+
+.kitchen{display:grid;gap:10px;padding:8px 4px 0}
+.row{display:flex;gap:3px}
+.mod{flex:1;border-radius:3px;background:var(--facade);position:relative;transition:background .35s}
+.mod::after{content:"";position:absolute;width:22%;height:3px;border-radius:2px;background:rgba(0,0,0,.28);left:39%}
+.upper .mod{height:78px}.upper .mod::after{bottom:10px}
+.lower .mod{height:96px}.lower .mod::after{top:12px}
+.lower .mod.oven{background:#2b2f2e}.lower .mod.oven::after{display:none}
+.lower .mod.oven::before{content:"";position:absolute;inset:16px 10px 12px;border:2px solid #555;border-radius:3px}
+.gap{height:44px;background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(127,127,127,.12) 22px 24px);border-radius:3px}
+.top{height:9px;background:var(--counter);border-radius:2px;margin-bottom:-7px;position:relative;z-index:1;transition:background .35s}
+.dim{display:flex;align-items:center;gap:8px;font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.dim::before,.dim::after{content:"";flex:1;height:1px;background:var(--muted)}
+
+.controls{display:grid;gap:14px;background:var(--surface);padding:12px;border-radius:10px}
+.ctl{display:grid;gap:8px}
+.ctl label,.ctl .lbl{font-size:13px;font-weight:600}
+.ctl-row{display:flex;align-items:center;gap:12px}
+input[type=range]{flex:1;accent-color:var(--accent)}
+.swatches{display:flex;flex-wrap:wrap;gap:8px}
+.sw{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:6px 12px 6px 6px;display:flex;align-items:center;gap:8px;font-size:13px}
+.sw i{width:20px;height:20px;border-radius:50%;border:1px solid rgba(0,0,0,.15)}
+.sw[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+select{font:inherit;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);width:100%}
+.price{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;border-top:1px dashed var(--line);padding-top:12px}
+.price strong{font-family:var(--display);font-size:24px;font-variant-numeric:tabular-nums}
+
+section{padding-block:56px}
+section .wrap{display:grid;gap:28px}
+.sec-head{display:grid;gap:8px;max-width:640px}
+
+.services{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.svc{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:10px;align-content:start}
+.svc .from{font-variant-numeric:tabular-nums;font-weight:600;color:var(--accent)}
+
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:0;counter-reset:s;border-top:2px solid var(--fg)}
+.step{padding:16px 16px 0 0;display:grid;gap:6px;align-content:start}
+.step::before{counter-increment:s;content:counter(s);font-family:var(--display);font-size:28px;color:var(--oak)}
+.step .when{font-size:13px;color:var(--muted)}
+
+.mat{width:100%;border-collapse:collapse;font-size:15px}
+.mat-wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.mat th,.mat td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);white-space:nowrap}
+.mat tr:last-child td{border-bottom:0}
+.mat th{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.mat td.num{font-variant-numeric:tabular-nums;text-align:right}
+.mat th.num{text-align:right}
+
+.reviews{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.rev{background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:20px;display:grid;gap:10px}
+.stars{color:var(--oak);letter-spacing:2px}
+.tag{font-size:12px;background:var(--demo);color:var(--demo-fg);border-radius:6px;padding:2px 8px;justify-self:start}
+
+.contact .wrap{grid-template-columns:1fr 1fr;align-items:start}
+.contact-info{display:grid;gap:16px}
+.contact-info dl{display:grid;grid-template-columns:auto 1fr;gap:8px 20px;margin:0}
+.contact-info dt{color:var(--muted)}
+.contact-info dd{margin:0;font-weight:500}
+form{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:24px;display:grid;gap:14px}
+form input{font:inherit;padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);width:100%}
+.ok{background:var(--demo);color:var(--demo-fg);border-radius:8px;padding:12px;font-size:14px}
+
+footer{border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+footer .wrap{padding-block:24px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+@media (max-width:900px){
+  .hero .wrap,.contact .wrap{grid-template-columns:1fr}
+  .services{grid-template-columns:repeat(2,1fr)}
+  .steps{grid-template-columns:1fr;border-top:0;border-left:2px solid var(--fg)}
+  .step{padding:0 0 18px 18px;grid-template-columns:auto 1fr;column-gap:14px}
+  .step::before{grid-row:span 3}
+  .reviews{grid-template-columns:1fr}
+}
+@media (max-width:520px){
+  .services{grid-template-columns:1fr}
+  .upper .mod{height:54px}.lower .mod{height:68px}.gap{height:28px}
+  header .btn{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="demo-bar"><div class="wrap">Это демо-версия сайта. Покажем, как он будет выглядеть с вашими фото, ценами и контактами.</div></div>
+
+<header><div class="wrap">
+  <div class="logo"><i aria-hidden="true"></i>Рейка</div>
+  <span class="phone">+7 (900) 000-00-00</span>
+  <a class="btn btn-primary" href="#zayavka">Вызвать замерщика</a>
+</div></header>
+
+<div class="hero"><div class="wrap">
+  <div class="hero-text">
+    <span class="eyebrow">Мебель на заказ · Армавир</span>
+    <h1>Кухни и шкафы по вашим размерам за 21 день</h1>
+    <p class="lead">Своё производство в Армавире. Бесплатно приедем на замер, нарисуем 3D-проект и назовём точную цену до того, как вы заплатите.</p>
+    <div class="facts">
+      <span><b>от 14 900 ₽</b> за пог. метр</span>
+      <span>Гарантия <b>3 года</b></span>
+      <span>Замер <b>бесплатно</b></span>
+    </div>
+    <div class="ctas">
+      <a class="btn btn-primary" href="#zayavka">Записаться на замер</a>
+      <a class="btn btn-ghost" href="#ceny">Цены на материалы</a>
+    </div>
+  </div>
+
+  <div class="board" aria-label="Калькулятор кухни">
+    <div class="board-head"><h3>Соберите кухню</h3><span>примерный расчёт</span></div>
+    <div class="kitchen" id="kitchen" aria-hidden="true">
+      <div class="row upper" id="upper"></div>
+      <div class="gap"></div>
+      <div class="top"></div>
+      <div class="row lower" id="lower"></div>
+      <div class="dim" id="dim">2,4 м</div>
+    </div>
+    <div class="controls">
+      <div class="ctl">
+        <label for="len">Длина кухни: <span id="lenOut">2,4</span> м</label>
+        <div class="ctl-row"><input type="range" id="len" min="1.8" max="5" step="0.2" value="2.4"></div>
+      </div>
+      <div class="ctl">
+        <span class="lbl" id="facLbl">Фасады</span>
+        <div class="swatches" id="facades" role="group" aria-labelledby="facLbl"></div>
+      </div>
+      <div class="ctl">
+        <label for="counter">Столешница</label>
+        <select id="counter">
+          <option value="0">Ламинированная, 38 мм</option>
+          <option value="9000">Компакт-плита, 12 мм (+9 000 ₽/м)</option>
+          <option value="21000">Кварцевый агломерат (+21 000 ₽/м)</option>
+        </select>
+      </div>
+      <div class="price"><span class="muted">Ориентир по цене</span><strong id="price">—</strong></div>
+    </div>
+  </div>
+</div></div>
+
+<section><div class="wrap">
+  <div class="sec-head"><span class="eyebrow">Что делаем</span><h2>Любая корпусная мебель под ваш размер</h2></div>
+  <div class="services">
+    <div class="svc"><h3>Кухни</h3><p class="muted">Прямые, угловые, П-образные. Встроим технику, сделаем подсветку.</p><span class="from">от 14 900 ₽/пог. м</span></div>
+    <div class="svc"><h3>Шкафы-купе</h3><p class="muted">До потолка, с зеркалами или фотопечатью. Двери на алюминиевом профиле.</p><span class="from">от 11 500 ₽/пог. м</span></div>
+    <div class="svc"><h3>Гардеробные</h3><p class="muted">Открытые системы и корпусные. Под ниши, мансарды и скосы.</p><span class="from">от 9 800 ₽/пог. м</span></div>
+    <div class="svc"><h3>Прихожие</h3><p class="muted">С банкеткой, обувницей и антресолью. Влезем даже в узкий коридор.</p><span class="from">от 8 900 ₽/пог. м</span></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="sec-head"><span class="eyebrow">Как работаем</span><h2>От звонка до сборки</h2></div>
+  <div class="steps">
+    <div class="step"><h3>Заявка</h3><p class="muted">Звоните или оставляете номер на сайте.</p><span class="when">в тот же день</span></div>
+    <div class="step"><h3>Замер</h3><p class="muted">Замерщик приезжает с образцами фасадов.</p><span class="when">1–2 дня</span></div>
+    <div class="step"><h3>3D-проект</h3><p class="muted">Показываем, как всё будет стоять, фиксируем цену.</p><span class="when">2–3 дня</span></div>
+    <div class="step"><h3>Производство</h3><p class="muted">Раскрой и кромка на своём станке.</p><span class="when">14–18 дней</span></div>
+    <div class="step"><h3>Монтаж</h3><p class="muted">Собираем, навешиваем, вывозим мусор.</p><span class="when">1 день</span></div>
+  </div>
+</div></section>
+
+<section id="ceny"><div class="wrap">
+  <div class="sec-head"><span class="eyebrow">Материалы</span><h2>Цены на фасады</h2><p class="muted">Цена за погонный метр кухни: нижние и верхние шкафы, фурнитура и монтаж.</p></div>
+  <div class="mat-wrap"><table class="mat">
+    <thead><tr><th>Фасад</th><th>Толщина</th><th>Подходит для</th><th class="num">За пог. м</th></tr></thead>
+    <tbody>
+      <tr><td>ЛДСП Egger</td><td>16 мм</td><td>Бюджетная кухня, съёмное жильё</td><td class="num">14 900 ₽</td></tr>
+      <tr><td>МДФ в плёнке ПВХ</td><td>19 мм</td><td>Фрезеровка, классика</td><td class="num">19 500 ₽</td></tr>
+      <tr><td>Пластик AGT</td><td>18 мм</td><td>Глянец и супермат</td><td class="num">24 000 ₽</td></tr>
+      <tr><td>МДФ эмаль</td><td>19 мм</td><td>Любой цвет по RAL</td><td class="num">31 000 ₽</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="sec-head"><span class="eyebrow">Отзывы</span><h2>Что говорят клиенты</h2></div>
+  <div class="reviews">
+    <div class="rev"><span class="tag">Пример: тут будут ваши отзывы</span><span class="stars" aria-label="5 из 5">★★★★★</span><p>Сюда подставим реальные отзывы ваших клиентов с Яндекс.Карт или 2ГИС.</p><span class="muted">Имя клиента · дата</span></div>
+    <div class="rev"><span class="tag">Пример</span><span class="stars" aria-label="5 из 5">★★★★★</span><p>Отзывы с фотографиями готовой мебели работают лучше всего.</p><span class="muted">Имя клиента · дата</span></div>
+    <div class="rev"><span class="tag">Пример</span><span class="stars" aria-label="5 из 5">★★★★★</span><p>Если отзывов мало, покажем вместо них фото с объектов.</p><span class="muted">Имя клиента · дата</span></div>
+  </div>
+</div></section>
+
+<section class="contact" id="zayavka"><div class="wrap">
+  <div class="contact-info">
+    <span class="eyebrow">Контакты</span>
+    <h2>Приедем на замер бесплатно</h2>
+    <dl>
+      <dt>Телефон</dt><dd class="phone">+7 (900) 000-00-00</dd>
+      <dt>Адрес</dt><dd>г. Армавир, адрес мастерской</dd>
+      <dt>Часы</dt><dd>Пн–Сб, 9:00–19:00</dd>
+    </dl>
+  </div>
+  <form id="form" novalidate>
+    <h3>Записаться на замер</h3>
+    <input id="fname" type="text" placeholder="Как вас зовут" autocomplete="name">
+    <input id="fphone" type="tel" placeholder="+7 (___) ___-__-__" autocomplete="tel">
+    <button class="btn btn-primary" type="submit">Жду звонка</button>
+    <div class="ok" id="ok" hidden>Это демо, поэтому заявка никуда не ушла. На настоящем сайте она сразу придёт вам в Telegram.</div>
+  </form>
+</div></section>
+
+<footer><div class="wrap"><span>© Мастерская «Рейка», Армавир</span><span>Демо-сайт</span></div></footer>
+
+<script>
+const FACADES=[
+  {name:"ЛДСП Egger",color:"#eeeae2",per:14900},
+  {name:"МДФ шалфей",color:"#8fa594",per:19500},
+  {name:"AGT графит",color:"#3e4442",per:24000},
+  {name:"Эмаль дуб-беж",color:"#c49a63",per:31000},
+];
+const COUNTER_COLOR={"0":"#9a8a74","9000":"#2e2e2e","21000":"#dcdad4"};
+let fac=0;
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.round(n/100)*100;
+const rub=n=>fmt(n).toLocaleString("ru-RU")+" ₽";
+
+FACADES.forEach((f,i)=>{
+  const b=document.createElement("button");
+  b.type="button";b.className="sw";b.setAttribute("aria-pressed",i===0);
+  b.innerHTML=`<i style="background:${f.color}"></i>${f.name}`;
+  b.onclick=()=>{fac=i;document.querySelectorAll(".sw").forEach((x,j)=>x.setAttribute("aria-pressed",j===i));render()};
+  $("facades").appendChild(b);
+});
+
+function render(){
+  const len=parseFloat($("len").value);
+  const lenTxt=len.toFixed(1).replace(".",",");
+  $("lenOut").textContent=lenTxt;
+  $("dim").textContent=lenTxt+" м";
+  const k=$("kitchen");
+  k.style.setProperty("--facade",FACADES[fac].color);
+  k.style.setProperty("--counter",COUNTER_COLOR[$("counter").value]);
+  const n=Math.max(3,Math.round(len/0.6));
+  const oven=Math.floor(n/2);
+  $("upper").innerHTML=Array.from({length:n},()=>'<div class="mod"></div>').join("");
+  $("lower").innerHTML=Array.from({length:n},(_,i)=>`<div class="mod${i===oven?" oven":""}"></div>`).join("");
+  const total=len*(FACADES[fac].per+parseInt($("counter").value,10));
+  $("price").textContent=`${rub(total*0.95)} – ${rub(total*1.1)}`;
+}
+$("len").addEventListener("input",render);
+$("counter").addEventListener("change",render);
+render();
+
+$("form").addEventListener("submit",e=>{e.preventDefault();$("ok").hidden=false});
+</script>
