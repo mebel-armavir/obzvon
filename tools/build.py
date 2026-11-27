@@ -102,6 +102,7 @@ def main():
         while slug in used:
             slug, i = f"{base}-{i}", i + 1
         lead["slug"] = slug
+        lead["url"] = f"{BASE_URL}demos/{slug}.html"
         used.add(slug)
         niche = NICHES.get(lead.get("niche"), NICHES["default"])
         (ROOT / "demos" / f"{slug}.html").write_text(render_site(lead, niche), encoding="utf-8")
