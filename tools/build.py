@@ -11,12 +11,14 @@
 import html
 import json
 import re
+from urllib.parse import quote
 from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE_URL = "https://mebel-armavir.github.io/obzvon/"
 NICHES = json.loads((ROOT / "tools/niches.json").read_text(encoding="utf-8"))
+CONFIG = json.loads((ROOT / "tools/config.json").read_text(encoding="utf-8"))
 
 TRANSLIT = dict(zip(
     "абвгдеёжзийклмнопрстуфхцчшщъыьэюя",
@@ -32,6 +34,19 @@ def slugify(text):
 
 def e(x):
     return html.escape(str(x or ""), quote=True)
+
+
+def offer_html(lead):
+    tg = CONFIG.get("telegram", "").lstrip("@").strip()
+    if not tg:
+        return ""
+    text = f'Здравствуйте! Хочу сайт для «{lead["name"]}» ({lead.get("city", "")}). Ссылка на демо: {BASE_URL}demos/{lead["slug"]}.html'
+    url = f"https://t.me/{tg}?text={quote(text)}"
+    return f"""<div class="offer"><div class="wrap">
+  <div><b>Это может быть ваш сайт уже завтра</b><span>Подставим ваши фото, цены и контакты. {e(CONFIG["price_start"])} разово, поддержка {e(CONFIG["price_support"])}.</span></div>
+  <a class="btn offer-btn" href="{e(url)}" target="_blank" rel="noopener">Хочу этот сайт · {e(CONFIG["price_start"])}</a>
+  <span class="offer-tg">Telegram: <b>@{e(tg)}</b></span>
+</div></div>"""
 
 
 def render_site(lead, n):
@@ -89,6 +104,11 @@ form{{background:var(--surface);border:1px solid var(--line);border-radius:16px;
 input{{font:inherit;padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);width:100%}}
 .ok{{background:var(--demo);color:var(--demo-fg);border-radius:8px;padding:12px;font-size:14px}}
 [hidden]{{display:none!important}}
+.offer{{position:sticky;bottom:0;background:#111;color:#fff;z-index:5;padding-bottom:env(safe-area-inset-bottom,0px)}}
+.offer .wrap{{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding-block:12px}}
+.offer b{{display:block}} .offer span{{font-size:13px;opacity:.8}}
+.offer-btn{{background:#ffd43b;color:#111}} .offer-tg{{font-size:12px;opacity:.8}}
+@media (max-width:600px){{.offer .wrap>div span,.offer .wrap>div b{{display:none}} .offer .wrap{{padding-block:8px}} .offer-btn{{padding:10px 14px}}}}
 footer{{border-top:1px solid var(--line);color:var(--muted);font-size:14px}} footer .wrap{{padding-block:24px}}
 :focus-visible{{outline:2px solid var(--accent);outline-offset:2px}}
 @media (max-width:760px){{.contact{{grid-template-columns:1fr}}}}
@@ -117,6 +137,7 @@ footer{{border-top:1px solid var(--line);color:var(--muted);font-size:14px}} foo
     <div class="ok" id="ok" hidden>Это демо, заявка никуда не ушла. На настоящем сайте она сразу придёт владельцу в Telegram.</div></form>
 </div></section>
 <footer><div class="wrap">© {name}{", " + city if city else ""} · демо-концепт</div></footer>
+{offer_html(lead)}
 <script>document.getElementById("f").addEventListener("submit",function(ev){{ev.preventDefault();document.getElementById("ok").hidden=false}});</script>
 </body>
 </html>
