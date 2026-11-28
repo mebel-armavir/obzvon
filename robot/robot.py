@@ -6,6 +6,15 @@
   python robot.py --sim        — без железа (проверить голос и команды)
   python robot.py --phone      — работать с телефоном вместо iPad
 """
+import sys
+
+# Русские буквы и эмодзи в любой консоли Windows
+for _s in (sys.stdout, sys.stderr, sys.stdin):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 import argparse
 import datetime as dt
 import json
