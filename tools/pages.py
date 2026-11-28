@@ -37,7 +37,7 @@ def layout(lead, n, page, title, body, cfg, base_url):
     tg = (cfg.get("telegram") or "").lstrip("@")
     offer = ""
     if tg:
-        msg = f'Здравствуйте! Хочу сайт для «{lead["name"]}» ({lead.get("city", "")}). Демо: {base_url}'
+        msg = lead.get("offer_msg") or f'Здравствуйте! Хочу сайт для «{lead["name"]}» ({lead.get("city", "")}). Демо: {base_url}'
         offer = f'''<div class="offer"><div class="wrap">
 <div class="txt"><b>Это может быть ваш сайт уже завтра</b><span>Подставим ваши фото, цены и контакты. {e(cfg["price_start"])} разово.</span></div>
 <a class="btn" href="https://t.me/{e(tg)}?text={quote(msg)}" target="_blank" rel="noopener">Хочу этот сайт · {e(cfg["price_start"])}</a>
@@ -60,14 +60,14 @@ def layout(lead, n, page, title, body, cfg, base_url):
 <script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
-<div class="demo"><div class="wrap">Демо-концепт сайта для «{name}». Это не официальный сайт компании, а пример того, как он может выглядеть.</div></div>
+<div class="demo"><div class="wrap">{e(lead["banner"]) if lead.get("banner") else f"Демо-концепт сайта для «{name}». Это не официальный сайт компании, а пример того, как он может выглядеть."}</div></div>
 <header class="top"><div class="wrap">
 <a class="logo" href="index.html"><span class="ico">{icon(lead.get("niche"))}</span><span>{name}</span></a>
 <nav class="nav" aria-label="Меню">{nav}</nav>{call}
 <button class="burger" aria-label="Меню" aria-expanded="false"><i></i></button>
 </div></header>
 <main>{body}</main>
-<footer><div class="wrap"><span>© {name}{", " + e(lead["city"]) if lead.get("city") else ""}</span><span>Демо-концепт · не официальный сайт</span></div></footer>
+<footer><div class="wrap"><span>© {name}{", " + e(lead["city"]) if lead.get("city") else ""}</span><span>{e(lead.get("footer_note") or "Демо-концепт · не официальный сайт")}</span></div></footer>
 <button class="bot-btn" aria-label="Открыть онлайн-помощника" aria-expanded="false"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg></button>
 <div class="bot" role="dialog" aria-label="Онлайн-помощник" hidden>
 <div class="bot-head"><span class="av">{icon(lead.get("niche"))}</span><div><b>Помощник «{name}»</b><span>онлайн · отвечает сразу</span></div><button aria-label="Закрыть">×</button></div>
