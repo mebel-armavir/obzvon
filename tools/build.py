@@ -9,6 +9,8 @@
 Запуск: python3 tools/build.py
 """
 import html
+import shutil
+import sys
 import json
 import re
 from urllib.parse import quote
@@ -48,6 +50,9 @@ def offer_html(lead):
   <span class="offer-tg">Telegram: <b>@{e(tg)}</b></span>
 </div></div>"""
 
+
+sys.path.insert(0, str(ROOT / "tools"))
+from pages import build_site  # noqa: E402
 
 TEMPLATE = (ROOT / "tools/template.html").read_text(encoding="utf-8")
 
@@ -93,6 +98,11 @@ def render_site(lead, n):
 
 
 def main():
+    # общие стили и скрипты демо-сайтов
+    assets = ROOT / "demos" / "_assets"
+    assets.mkdir(parents=True, exist_ok=True)
+    for f in ("site.css", "site.js"):
+        shutil.copy(ROOT / "tools" / "site" / f, assets / f)
     leads_path = ROOT / "data/leads.json"
     leads = json.loads(leads_path.read_text(encoding="utf-8")) if leads_path.exists() else []
     used = set()
@@ -102,10 +112,10 @@ def main():
         while slug in used:
             slug, i = f"{base}-{i}", i + 1
         lead["slug"] = slug
-        lead["url"] = f"{BASE_URL}demos/{slug}.html"
+        lead["url"] = f"{BASE_URL}demos/{slug}/"
         used.add(slug)
         niche = NICHES.get(lead.get("niche"), NICHES["default"])
-        (ROOT / "demos" / f"{slug}.html").write_text(render_site(lead, niche), encoding="utf-8")
+        build_site(lead, niche, CONFIG, ROOT / "demos" / slug, lead["url"])
     leads_path.write_text(json.dumps(leads, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
     by_date = defaultdict(list)
@@ -118,7 +128,7 @@ def main():
         for x in items:
             nl = NICHES.get(x.get("niche"), NICHES["default"])["label"]
             lines.append(f'- **{x["name"]}** ({nl}, {x.get("address") or x.get("city", "")})')
-            lines.append(f'  - Демо: {BASE_URL}demos/{x["slug"]}.html')
+            lines.append(f'  - Демо: {x["url"]}')
             if x.get("phone"):
                 lines.append(f'  - Телефон: {x["phone"]}')
             if x.get("source"):
@@ -132,7 +142,7 @@ def main():
         blocks.append(f'<h2>{e(date)} · {len(by_date[date])} шт.</h2>')
         for x in by_date[date]:
             nl = NICHES.get(x.get("niche"), NICHES["default"])["label"]
-            blocks.append(f'<a class="card" href="demos/{e(x["slug"])}.html"><b>{e(x["name"])}</b>'
+            blocks.append(f'<a class="card" href="demos/{e(x["slug"])}/"><b>{e(x["name"])}</b>'
                           f'<span>{e(nl)} · {e(x.get("address") or x.get("city", ""))}</span></a>')
     index = f"""<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
