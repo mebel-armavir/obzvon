@@ -13,9 +13,9 @@ import sys
 from pathlib import Path
 
 from brain import understand, find_number
+from paths import config_path
 from tasks import Broadcast, load_state
 
-ROOT = Path(__file__).resolve().parent
 MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"]
 WEEKDAYS = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"]
 
@@ -38,7 +38,7 @@ def main():
     ap.add_argument("--silent", action="store_true", help="без голоса, только текст")
     args = ap.parse_args()
 
-    cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+    cfg = json.loads(config_path().read_text(encoding="utf-8"))
     from voice import Mouth, Ears
     mouth = Mouth(silent=args.silent)
     say = mouth.say
@@ -141,4 +141,12 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as ex:
+        print(f"Ошибка: {ex}")
+        if getattr(sys, "frozen", False):
+            input("Сфотографируй это окно и пришли в чат. Нажми Enter, чтобы закрыть.")
+        raise

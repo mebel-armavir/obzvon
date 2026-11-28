@@ -13,7 +13,9 @@ import threading
 import time
 from pathlib import Path
 
-STATE = Path(__file__).resolve().parent / "data" / "state.json"
+from paths import DATA
+
+STATE = DATA / "state.json"
 
 
 def load_state():

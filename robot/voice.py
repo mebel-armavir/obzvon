@@ -11,13 +11,18 @@ import zipfile
 import urllib.request
 from pathlib import Path
 
-MODELS = Path(__file__).resolve().parent / "models"
+from paths import APP_DIR, RES_DIR
+
+MODELS = APP_DIR / "models"
 MODEL_NAME = "vosk-model-small-ru-0.22"
 MODEL_URL = f"https://alphacephei.com/vosk/models/{MODEL_NAME}.zip"
 
 
 def ensure_model():
     """Скачивает модель распознавания речи (около 45 МБ), если её ещё нет."""
+    bundled = RES_DIR / "models" / MODEL_NAME
+    if bundled.exists():
+        return bundled
     path = MODELS / MODEL_NAME
     if path.exists():
         return path

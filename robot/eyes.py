@@ -10,8 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-DATA = Path(__file__).resolve().parent / "data"
-DATA.mkdir(exist_ok=True)
+from paths import DATA
 
 
 class Eyes:
