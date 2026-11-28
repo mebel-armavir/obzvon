@@ -84,6 +84,19 @@ def layout(lead, n, page, title, body, cfg, base_url):
 '''
 
 
+def floaters(niche):
+    spots = [(6, 70, 22, 0, 30), (22, 44, 26, -6, -50), (40, 56, 20, -12, 60), (58, 38, 24, -3, -40), (76, 60, 19, -9, 45), (90, 46, 23, -15, -30)]
+    svg = icon(niche)
+    return '<div class="floaters" aria-hidden="true">' + "".join(
+        f'<span style="left:{x}%;--s:{s}px;--t:{t}s;--dl:{d}s;--rot:{r}deg">{svg}</span>' for x, s, t, d, r in spots) + "</div>"
+
+
+def page_head(lead, eyebrow, title, text):
+    return f'''<section class="page-hero" style="padding:0">{floaters(lead.get("niche"))}<div class="wrap">
+<div class="sec-head rv"><span class="eyebrow">{eyebrow}</span><h1 style="font-size:clamp(28px,4.4vw,48px)">{title}</h1><p>{text}</p></div>
+</div></section>'''
+
+
 def page_index(lead, n):
     city_in = f' {e(lead["city_in"])}' if lead.get("city_in") else ""
     chips = []
@@ -99,7 +112,7 @@ def page_index(lead, n):
     faq = "".join(f'<details class="rv"><summary>{e(q)}</summary><p>{e(a.replace("{name}", lead["name"]).replace("{phone}", lead.get("phone") or "на сайте").replace("{where}", where(lead) or lead.get("city", "")).replace("{city}", lead.get("city", "")))}</p></details>' for _, q, a in n["faq"][:4])
     badge = f'<div class="badge"><b>{e(n["services"][0][2])}</b>{e(n["services"][0][0])}</div>'
     return f'''
-<section class="hero" style="padding:0"><div class="wrap">
+<section class="hero" style="padding:0">{floaters(lead.get("niche"))}<div class="wrap">
 <div class="hero-text">
 <span class="eyebrow">{e(n["label"])}{" · " + e(lead["city"]) if lead.get("city") else ""}</span>
 <h1>{e(n["headline"])}{city_in}</h1>
@@ -149,8 +162,8 @@ def page_services(lead, n):
 </div>''')
     table = "".join(f'<div class="card rv" style="--d:{i}"><h3>{e(t)}</h3><p>{e(d)}</p><span class="price">{e(p)}</span></div>' for i, (t, d, p) in enumerate(n["services"]))
     return f'''
+{page_head(lead, "Услуги и цены", f"Услуги «{e(lead['name'])}»", "Выберите услугу, чтобы посмотреть, что в неё входит.")}
 <section><div class="wrap">
-<div class="sec-head rv"><span class="eyebrow">Услуги и цены</span><h1 style="font-size:clamp(28px,4.4vw,48px)">Услуги «{e(lead["name"])}»</h1><p>Выберите услугу, чтобы посмотреть, что в неё входит.</p></div>
 <div class="tabs" role="tablist">{tabs}</div>
 {"".join(panels)}
 </div></section>
@@ -162,8 +175,8 @@ def page_services(lead, n):
 
 def page_calc(lead, n):
     return f'''
+{page_head(lead, "Калькулятор", e(n["calc"]["title"]), "Подвигайте ползунки и выберите варианты: цена пересчитается сразу.")}
 <section><div class="wrap">
-<div class="sec-head rv"><span class="eyebrow">Калькулятор</span><h1 style="font-size:clamp(28px,4.4vw,48px)">{e(n["calc"]["title"])}</h1><p>Подвигайте ползунки и выберите варианты: цена пересчитается сразу.</p></div>
 <div class="calc" id="calc">
 <div class="calc-form"></div>
 <aside class="calc-res" aria-live="polite"><span>Примерная стоимость</span><div class="sum">0 ₽</div><div class="rows"></div>
@@ -188,8 +201,8 @@ def page_contacts(lead, n):
         btns.append(f'<a class="btn btn-ghost" href="https://yandex.ru/maps/?text={quote(addr)}" target="_blank" rel="noopener">Маршрут на карте</a>')
     faq = "".join(f'<details class="rv"><summary>{e(q)}</summary><p>{e(a.replace("{name}", lead["name"]).replace("{phone}", phone or "на сайте").replace("{where}", addr or lead.get("city", "")).replace("{city}", lead.get("city", "")))}</p></details>' for _, q, a in n["faq"])
     return f'''
+{page_head(lead, "Контакты", e(n["cta"]), "Выберите удобный день и время, оставьте номер, и администратор подтвердит запись.")}
 <section><div class="wrap">
-<div class="sec-head rv"><span class="eyebrow">Контакты</span><h1 style="font-size:clamp(28px,4.4vw,48px)">{e(n["cta"])}</h1><p>Выберите удобный день и время, оставьте номер, и администратор подтвердит запись.</p></div>
 <div class="contact">
 <div class="info rv"><h3>{e(lead["name"])}</h3><dl>{"".join(rows)}</dl><div class="ctas">{"".join(btns)}</div></div>
 <form class="book rv" novalidate>

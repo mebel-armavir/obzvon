@@ -136,8 +136,7 @@ def main():
         (ROOT / "reports" / f"{date}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     # каталог
-    blocks = ['<a class="card" href="demos/obrazec-shinomontazh.html"><b>Образец нового дизайна</b><span>Шиномонтаж · анимации, живой фон</span></a>',
-              '<a class="card" href="demos/mebel-demo.html"><b>Мебель на заказ (образец)</b><span>Мастерская «Рейка» · калькулятор кухни</span></a>']
+    blocks = ['<a class="card" href="klienty/" style="background:#1fa855;color:#fff;border-color:#1fa855"><b>Пульт клиентов → написать в WhatsApp</b><span style="color:#eafff1">Нажми на клиента, и откроется чат с готовым текстом и ссылкой</span></a>']
     for date in sorted(by_date, reverse=True):
         blocks.append(f'<h2>{e(date)} · {len(by_date[date])} шт.</h2>')
         for x in by_date[date]:
