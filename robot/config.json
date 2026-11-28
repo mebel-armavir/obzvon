@@ -1,0 +1,42 @@
+{
+  "name": "Робот",
+  "owner": "Денис",
+  "wake_word": "робот",
+
+  "hand": {
+    "port": "auto",
+    "baud": 115200,
+    "homing": false,
+    "speed_mm_min": 6000,
+    "work_area_mm": [300, 400]
+  },
+
+  "finger": {
+    "type": "arduino",
+    "port": "auto",
+    "angle_up": 60,
+    "angle_down": 100,
+    "press_ms": 120,
+    "grbl_down": "M3 S90",
+    "grbl_up": "M5"
+  },
+
+  "camera": { "index": 0, "width": 1280, "height": 720 },
+
+  "broadcast": {
+    "daily_limit": 20,
+    "pause_min_s": 180,
+    "pause_max_s": 600,
+    "work_hours": [10, 18],
+    "steps": [
+      ["tap", "написать"],
+      ["wait", 6],
+      ["tap?", "продолжить"],
+      ["wait?", 4],
+      ["tap", "отправить"],
+      ["wait", 2],
+      ["tap", "назад"],
+      ["wait", 4]
+    ]
+  }
+}
