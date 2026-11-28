@@ -52,6 +52,21 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
+
+function webGlass(root) {             // стекло и лёд из Blender (transmission) → прозрачные материалы для браузера
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    const m = o.material;
+    if (m && m.transmission > 0) {
+      const ice = /ice/i.test(o.name);
+      o.material = new THREE.MeshPhysicalMaterial({ color: ice ? 0xf2f8ff : 0xffffff, roughness: ice ? .08 : .02, metalness: 0,
+        clearcoat: 1, clearcoatRoughness: .03, transparent: true, opacity: ice ? .45 : .16, depthWrite: false,
+        side: THREE.DoubleSide, envMapIntensity: ice ? 1.6 : 2.6 });
+      o.renderOrder = ice ? 1 : 2;
+    }
+  });
+}
+
 const M = [
   { id: "1_latte_tall", n: "Айс-латте", d: "Высокий стакан, молоко снизу, эспрессо растекается сверху, лёд, крема" },
   { id: "2_matcha_short", n: "Айс-матча", d: "Низкий стакан, мраморные потёки матчи в молоко, лёд над пенкой" },
@@ -86,7 +101,7 @@ function open(i) {
   if (current) { scene.remove(current); current = null; }
   st.hidden = false; st.textContent = "Загружаю модель…";
   new GLTFLoader().load(`glb/${M[i].id}.glb`, g => {
-    current = g.scene; scene.add(current); st.hidden = true;
+    current = g.scene; webGlass(current); scene.add(current); st.hidden = true;
     const box = new THREE.Box3().setFromObject(current), s = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
     controls.target.copy(c); cam.position.set(c.x, c.y + s.y * .25, c.z + Math.max(s.y, s.x) * 2.6); controls.update();
   }, undefined, () => { st.textContent = "Не удалось загрузить модель"; });

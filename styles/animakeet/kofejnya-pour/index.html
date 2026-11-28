@@ -21,7 +21,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-grad
 header{position:sticky;top:0;z-index:25;background:rgba(239,230,218,.8);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 header .wrap{display:flex;align-items:center;gap:14px;padding-block:12px}
 .wrap{max-width:1180px;margin:0 auto;padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
-.brand{font-family:var(--serif);font-style:italic;font-size:24px;margin-right:auto;text-decoration:none}
+.brand{font-family:var(--serif);font-style:italic;font-size:24px;margin-right:auto;text-decoration:none;color:var(--ink)}
 .nav{display:flex;gap:4px;background:rgba(255,255,255,.6);border-radius:999px;padding:4px}
 .nav a{text-decoration:none;font-weight:600;font-size:13px;padding:8px 14px;border-radius:999px;color:var(--muted)}
 .nav a:hover{color:var(--ink)}
@@ -115,6 +115,21 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const $ = s => document.querySelector(s);
 
+
+function webGlass(root) {             // стекло и лёд из Blender (transmission) → прозрачные материалы для браузера
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    const m = o.material;
+    if (m && m.transmission > 0) {
+      const ice = /ice/i.test(o.name);
+      o.material = new THREE.MeshPhysicalMaterial({ color: ice ? 0xf2f8ff : 0xffffff, roughness: ice ? .08 : .02, metalness: 0,
+        clearcoat: 1, clearcoatRoughness: .03, transparent: true, opacity: ice ? .45 : .16, depthWrite: false,
+        side: THREE.DoubleSide, envMapIntensity: ice ? 1.6 : 2.6 });
+      o.renderOrder = ice ? 1 : 2;
+    }
+  });
+}
+
 /* ---------------- меню ---------------- */
 const MENU = [
   ["Айс-латте", "Солёная карамель", 340, "#8a5532", "LATTE"], ["Айс-матча", "Церемониальная", 360, "#5f9a2a", "MATCHA"],
@@ -142,7 +157,7 @@ const cam = new THREE.PerspectiveCamera(28, 1, .01, 10);
 const pivot = new THREE.Group(); scene.add(pivot);      // точка вращения — нижний край стакана
 let glass = null, lipLocal = new THREE.Vector3(), H = .142;
 new GLTFLoader().load("../../3d/glb/1_latte_tall.glb", g => {
-  glass = g.scene;
+  glass = g.scene; webGlass(glass);
   const box = new THREE.Box3().setFromObject(glass), s = box.getSize(new THREE.Vector3());
   H = s.y; const r = s.x / 2;
   glass.position.set(-r, -box.min.y, 0);                // стакан стоит так, что правый нижний край на оси вращения
