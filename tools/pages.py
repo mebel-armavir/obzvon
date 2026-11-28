@@ -92,7 +92,7 @@ def floaters(niche):
 
 
 def page_head(lead, eyebrow, title, text):
-    return f'''<section class="page-hero" style="padding:0">{floaters(lead.get("niche"))}<div class="wrap">
+    return f'''<section class="page-hero" style="padding:0"><div class="wrap">
 <div class="sec-head rv"><span class="eyebrow">{eyebrow}</span><h1 style="font-size:clamp(28px,4.4vw,48px)">{title}</h1><p>{text}</p></div>
 </div></section>'''
 
@@ -112,7 +112,7 @@ def page_index(lead, n):
     faq = "".join(f'<details class="rv"><summary>{e(q)}</summary><p>{e(a.replace("{name}", lead["name"]).replace("{phone}", lead.get("phone") or "на сайте").replace("{where}", where(lead) or lead.get("city", "")).replace("{city}", lead.get("city", "")))}</p></details>' for _, q, a in n["faq"][:4])
     badge = f'<div class="badge"><b>{e(n["services"][0][2])}</b>{e(n["services"][0][0])}</div>'
     return f'''
-<section class="hero" style="padding:0">{floaters(lead.get("niche"))}<div class="wrap">
+<section class="hero" style="padding:0"><div class="wrap">
 <div class="hero-text">
 <span class="eyebrow">{e(n["label"])}{" · " + e(lead["city"]) if lead.get("city") else ""}</span>
 <h1>{e(n["headline"])}{city_in}</h1>
