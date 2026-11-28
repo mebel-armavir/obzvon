@@ -78,6 +78,7 @@ select{flex:1}
         <option value="r">Текст: напоминание</option>
       </select>
       <button class="chip" id="hideSent" aria-pressed="true">Скрыть написанных</button>
+      <button class="chip" id="waOnly" aria-pressed="true">Только WhatsApp</button>
     </div>
   </div>
 
@@ -95,7 +96,8 @@ const store = {
 let LEADS = [], NICHES = {};
 let sent = store.get("crm-sent", {});
 let phones = store.get("crm-phones", {});
-let state = store.get("crm-ui", { tpl: "a", hideSent: true, date: "" });
+let state = Object.assign({ tpl: "a", hideSent: true, date: "", waOnly: true }, store.get("crm-ui", {}));
+const isMobile = d => /^79\d{9}$/.test(d);
 
 const key = l => l.slug || (l.name + "|" + l.city);
 const nicheOf = l => (NICHES[l.niche] || NICHES.default || { label: "услуги" }).label;
@@ -127,7 +129,8 @@ function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add(
 function render() {
   const q = $("q").value.trim().toLowerCase();
   const all = LEADS.filter(l => !state.date || l.date === state.date);
-  const list = all.filter(l => (!q || (l.name + " " + l.city + " " + (l.address || "")).toLowerCase().includes(q)) && !(state.hideSent && sent[key(l)]));
+  const list = all.filter(l => (!q || (l.name + " " + l.city + " " + (l.address || "")).toLowerCase().includes(q)) && !(state.hideSent && sent[key(l)])
+    && !(state.waOnly && !isMobile(normPhone(phones[key(l)] || l.phone))));
   const sentN = all.filter(l => sent[key(l)]).length;
   $("sTotal").textContent = all.length; $("sSent").textContent = sentN; $("sLeft").textContent = all.length - sentN;
   const box = $("list"); box.innerHTML = "";
@@ -151,8 +154,8 @@ function render() {
     card.querySelector(".name").textContent = l.name;
     card.querySelector(".meta").textContent = [nicheOf(l), where(l), l.rating ? l.rating + "★" : "", l.date].filter(Boolean).join(" · ");
     const badge = card.querySelector(".badge");
-    badge.textContent = isSent ? "написал" : (ph ? "+" + ph : "нет телефона");
-    if (!isSent && !ph) badge.classList.add("no");
+    badge.textContent = isSent ? "написал" : (!ph ? "нет телефона" : isMobile(ph) ? "WhatsApp · +" + ph : "городской, WhatsApp вряд ли");
+    if (!isSent && (!ph || !isMobile(ph))) badge.classList.add("no");
     card.querySelector(".preview").textContent = text;
     card.querySelector(".demo").href = demoUrl(l);
     const wa = card.querySelector(".btn-wa");
@@ -192,6 +195,8 @@ $("tpl").value = state.tpl;
 $("hideSent").setAttribute("aria-pressed", state.hideSent);
 $("tpl").addEventListener("change", e => { state.tpl = e.target.value; store.set("crm-ui", state); render() });
 $("date").addEventListener("change", e => { state.date = e.target.value; store.set("crm-ui", state); render() });
+$("waOnly").setAttribute("aria-pressed", state.waOnly);
+$("waOnly").addEventListener("click", e => { state.waOnly = !state.waOnly; e.currentTarget.setAttribute("aria-pressed", state.waOnly); store.set("crm-ui", state); render() });
 $("hideSent").addEventListener("click", e => { state.hideSent = !state.hideSent; e.currentTarget.setAttribute("aria-pressed", state.hideSent); store.set("crm-ui", state); render() });
 $("q").addEventListener("input", render);
 
