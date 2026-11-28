@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>3D-фигурки напитков</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Manrope:wght@400;600;700&display=swap">
+<style>
+:root{--ink:#1d1712;--muted:#7c7064;--bg:#f1e8dc;--body:"Manrope",system-ui,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--body)}
+.wrap{max-width:1200px;margin:0 auto;padding:28px max(16px,env(safe-area-inset-left,0px)) 60px max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:"Cormorant Garamond",serif;font-weight:500;font-size:clamp(32px,5vw,54px);margin:0;line-height:1}
+h1 i{color:#b5793f}
+.lead{color:var(--muted);max-width:44em;margin:10px 0 26px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.card{position:relative;border-radius:22px;overflow:hidden;background:var(--c,#efe3d3);border:1px solid rgba(0,0,0,.06);cursor:pointer;transition:transform .3s cubic-bezier(.2,.7,.2,1),box-shadow .3s}
+.card:hover{transform:translateY(-4px);box-shadow:0 24px 44px -28px rgba(0,0,0,.45)}
+.card .view{height:300px}
+.card .num{position:absolute;top:12px;left:14px;font-family:"Anton",Impact,sans-serif;font-size:46px;line-height:1;color:rgba(0,0,0,.78);z-index:3}
+.card .meta{position:relative;z-index:3;padding:12px 16px 16px;background:rgba(255,255,255,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.card b{display:block;font-size:15px}
+.card span{font-size:13px;color:var(--muted)}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+.modal{position:fixed;inset:0;z-index:10;background:rgba(20,16,12,.55);display:grid;place-items:center;padding:16px}
+.modal .box{position:relative;width:min(720px,100%);height:min(720px,86vh);border-radius:26px;background:var(--c,#efe3d3);overflow:hidden}
+.modal .view{position:absolute;inset:0;cursor:grab}
+.modal .num{position:absolute;top:14px;left:18px;font-family:"Anton",Impact,sans-serif;font-size:64px;line-height:1;z-index:12;pointer-events:none}
+.modal .t{position:absolute;left:18px;bottom:16px;z-index:12;pointer-events:none;background:rgba(255,255,255,.7);border-radius:14px;padding:8px 12px}
+.modal button{position:absolute;top:14px;right:14px;z-index:12;width:44px;height:44px;border-radius:50%;border:0;background:#fff;font-size:22px;cursor:pointer}
+body.open canvas#gl{z-index:11}
+.note{margin-top:26px;color:var(--muted);font-size:13px}
+.loading{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:8px 16px;font-size:13px;z-index:20}
+</style>
+<script type="importmap">{"imports":{"three":"../../vendor/three/three.module.js","three/addons/":"../../vendor/three/addons/"}}</script>
+</head>
+<body>
+<div class="wrap">
+<h1>3D-фигурки <i>напитков</i></h1>
+<p class="lead">12 вариантов для стиля «Анимакеет». Это настоящие 3D-модели: прозрачный пластик и стекло, лёд, слои напитка, пенка. Нажмите на карточку, чтобы открыть крупно и покрутить пальцем или мышкой. Напишите номера, которые понравились.</p>
+<div class="grid" id="grid"></div>
+<p class="note">Модели сделаны с нуля кодом (three.js), без чужих фото и моделей.</p>
+</div>
+<div class="modal" id="modal" hidden><div class="box"><span class="num" id="mNum"></span><div class="view" id="mView"></div><div class="t" id="mT"></div><button id="mClose" aria-label="Закрыть">×</button></div></div>
+<canvas id="gl"></canvas>
+<div class="loading" id="loading">Загружаю 3D…</div>
+
+<script type="module">
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const canvas = document.getElementById("gl");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const pmrem = new THREE.PMREMGenerator(renderer);
+const ENV = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+
+/* ---------- материалы ---------- */
+const M = {
+  plastic: () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.2 }),
+  glass: () => new THREE.MeshPhysicalMaterial({ color: 0xf4fbff, roughness: 0.02, clearcoat: 1, transparent: true, opacity: 0.11, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.5, ior: 1.5 }),
+  ceramic: (c = 0xfaf8f4) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.28, clearcoat: 0.6, clearcoatRoughness: 0.2 }),
+  liquid: (c, r = 0.25) => new THREE.MeshPhysicalMaterial({ color: c, roughness: r, clearcoat: 0.5, clearcoatRoughness: 0.12, envMapIntensity: 0.55 }),
+  ice: () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.12, clearcoat: 1, transparent: true, opacity: 0.55, envMapIntensity: 1.6 }),
+  matte: (c, r = 0.7) => new THREE.MeshStandardMaterial({ color: c, roughness: r }),
+};
+const col = c => new THREE.Color(c);
+
+/* ---------- геометрия-помощники ---------- */
+const lathe = (pts, seg = 96) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg);
+// профиль стенки сосуда: r(y) линейно от rb до rt, толщина t
+function shell(rb, rt, h, t = 0.012, curve = 0) {
+  const pts = [], n = 24;
+  for (let i = 0; i <= n; i++) { const y = h * i / n, r = rb + (rt - rb) * (i / n) + curve * Math.sin(Math.PI * i / n); pts.push([r, y]); }
+  const inner = pts.slice().reverse().map(([r, y]) => [Math.max(r - t, 0.001), Math.max(y, t)]);
+  return lathe([[0, 0], ...pts, ...inner, [0, t]]);
+}
+const rAt = (rb, rt, h, y, curve = 0) => rb + (rt - rb) * (y / h) + curve * Math.sin(Math.PI * y / h);
+// слои напитка внутри сосуда
+function liquid(group, rb, rt, h, layers, inset = 0.035, curve = 0) {
+  let y = 0.015;
+  layers.forEach(([c, frac, r]) => {
+    const y1 = y + (h - 0.03) * frac, n = 8, pts = [[0, y]];
+    for (let i = 0; i <= n; i++) { const yy = y + (y1 - y) * i / n; pts.push([rAt(rb, rt, h, yy, curve) - inset, yy]); }
+    pts.push([0, y1]);
+    group.add(new THREE.Mesh(lathe(pts, 72), M.liquid(c, r)));
+    y = y1;
+  });
+  return y;
+}
+function iceCubes(group, n, yTop, rad, seed = 1) {
+  let s = seed;
+  const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < n; i++) {
+    const g = new RoundedBoxGeometry(0.2, 0.18, 0.2, 3, 0.04);
+    const m = new THREE.Mesh(g, M.ice());
+    const a = rnd() * Math.PI * 2, d = rnd() * rad * 0.55;
+    m.position.set(Math.cos(a) * d, yTop - 0.05 - rnd() * 0.25, Math.sin(a) * d);
+    m.rotation.set(rnd() * 1.2, rnd() * 3, rnd() * 1.2);
+    m.userData.bob = rnd() * 6;
+    group.add(m);
+  }
+}
+function stripeTex(a, b, n = 10) {
+  const c = document.createElement("canvas"); c.width = 64; c.height = 512; const x = c.getContext("2d");
+  for (let i = 0; i < n; i++) { x.fillStyle = i % 2 ? b : a; x.save(); x.translate(0, i * 512 / n); x.transform(1, 0.6, 0, 1, 0, 0); x.fillRect(-64, 0, 200, 512 / n); x.restore(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+function straw(group, from, to, c1, c2) {
+  const curve = new THREE.LineCurve3(new THREE.Vector3(...from), new THREE.Vector3(...to));
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: c2 ? stripeTex(c1, c2) : null, roughness: 0.3, clearcoat: 0.6 });
+  if (!c2) m.color = col(c1);
+  group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.034, 20, false), m));
+}
+function domeLid(group, r, y, hole = true) {
+  const pts = [];
+  for (let i = 0; i <= 20; i++) { const a = (Math.PI / 2) * i / 20; pts.push([r * Math.cos(a) * (hole && i === 20 ? 0.18 : 1), y + 0.03 + r * 0.62 * Math.sin(a)]); }
+  const g = lathe([[r + 0.025, y - 0.02], [r + 0.025, y + 0.03], ...pts.slice(0, hole ? 19 : 21), ...(hole ? [[0.09, y + 0.03 + r * 0.6]] : [])]);
+  group.add(new THREE.Mesh(g, M.plastic()));
+  group.add(new THREE.Mesh(new THREE.TorusGeometry(r + 0.02, 0.018, 12, 96).rotateX(Math.PI / 2).translate(0, y, 0), M.plastic()));
+}
+function flatLid(group, r, y, c = null) {
+  const mat = c ? M.matte(c, 0.45) : M.plastic();
+  group.add(new THREE.Mesh(lathe([[0, y + 0.03], [r - 0.04, y + 0.03], [r - 0.02, y + 0.06], [r + 0.03, y + 0.05], [r + 0.03, y - 0.03]]), mat));
+}
+function cream(group, y, r, c = 0xfbf6ee, drizzle = null) {
+  const pts = [];
+  for (let i = 0; i <= 140; i++) { const t = i / 140, a = t * Math.PI * 7, rr = r * (1 - t * 0.92); pts.push(new THREE.Vector3(Math.cos(a) * rr, y + t * r * 1.3, Math.sin(a) * rr)); }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 400, r * 0.28, 16, false), M.liquid(c, 0.55)));
+  if (drizzle) {
+    const d = pts.map(p => new THREE.Vector3(p.x * 1.08, p.y + r * 0.2, p.z * 1.08)).filter((_, i) => i % 2 === 0);
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(d), 300, r * 0.05, 8, false), M.liquid(drizzle, 0.2)));
+  }
+}
+function crumbs(group, y, r, c, n = 18) {
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.028 + Math.random() * 0.02, 0), M.matte(c, 0.8));
+    const a = Math.random() * 6.28, d = Math.random() * r * 0.7;
+    m.position.set(Math.cos(a) * d, y + Math.random() * r * 1.2, Math.sin(a) * d); m.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+    group.add(m);
+  }
+}
+function bean(group, pos, rot = 0, s = 1) {
+  const g = new THREE.SphereGeometry(0.07 * s, 24, 16); g.scale(1, 0.62, 1.35);
+  const m = new THREE.Mesh(g, M.liquid(0x3a2010, 0.35)); m.position.set(...pos); m.rotation.set(0.3, rot, 0.2); group.add(m);
+  const groove = new THREE.Mesh(new THREE.TorusGeometry(0.06 * s, 0.008 * s, 6, 24, Math.PI).rotateY(Math.PI / 2), M.matte(0x1d0f07));
+  groove.position.copy(m.position).add(new THREE.Vector3(0, 0.04 * s, 0)); groove.rotation.copy(m.rotation); group.add(groove);
+}
+function orangeSlice(group, pos, rot) {
+  const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
+  x.fillStyle = "#f28c28"; x.beginPath(); x.arc(128, 128, 126, 0, 7); x.fill();
+  x.fillStyle = "#fff4dc"; x.beginPath(); x.arc(128, 128, 112, 0, 7); x.fill();
+  for (let i = 0; i < 10; i++) { x.fillStyle = i % 2 ? "#ffb347" : "#ffa52e"; x.beginPath(); x.moveTo(128, 128); x.arc(128, 128, 104, i * 0.628 + 0.04, (i + 1) * 0.628 - 0.04); x.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.35, clearcoat: 0.8 }), side = M.matte(0xf28c28, 0.5);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.04, 48), [side, face, face]);
+  m.position.set(...pos); m.rotation.set(...rot); group.add(m);
+}
+function latteArt(kind, bg = "#c58a55", fg = "#fbf2e4") {
+  const c = document.createElement("canvas"); c.width = c.height = 512; const x = c.getContext("2d");
+  const g = x.createRadialGradient(256, 256, 60, 256, 256, 256); g.addColorStop(0, "#d9a26b"); g.addColorStop(.75, bg); g.addColorStop(1, "#7a4a28");
+  x.fillStyle = g; x.fillRect(0, 0, 512, 512); x.fillStyle = fg;
+  if (kind === "heart") { x.beginPath(); x.moveTo(256, 380); x.bezierCurveTo(90, 260, 150, 120, 256, 200); x.bezierCurveTo(362, 120, 422, 260, 256, 380); x.fill(); }
+  else { for (let i = 0; i < 4; i++) { x.beginPath(); x.ellipse(256, 170 + i * 52, 120 - i * 18, 34, 0, 0, 7); x.fill(); x.fillStyle = i % 2 ? fg : "rgba(197,138,85,.9)"; x.beginPath(); x.ellipse(256, 176 + i * 52, 104 - i * 18, 22, 0, 0, 7); x.fill(); x.fillStyle = fg; }
+    x.fillRect(250, 150, 12, 230); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function shadowPlane(r = 0.9) {
+  const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d");
+  const g = x.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, "rgba(40,25,10,.45)"); g.addColorStop(1, "rgba(40,25,10,0)");
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.001; return m;
+}
+
+/* ---------- варианты ---------- */
+const V = [
+ { n: "Айс-латте", d: "Пластиковый стакан, купольная крышка, лёд, полосатая трубочка", c: "#efe3d3", build(g) {
+   const rb = .4, rt = .55, h = 1.6; g.add(new THREE.Mesh(shell(rb, rt, h), M.plastic()));
+   const y = liquid(g, rb, rt, h, [[0x4a2512, .3, .25], [0x8a5230, .2, .25], [0xe3c9a6, .36, .3]]);
+   iceCubes(g, 5, y, rt); domeLid(g, rt, h); straw(g, [.08, .2, 0], [.22, 2.35, .05], "#c79a6b", "#f2e2cc"); bean(g, [.55, .05, .35], .6); bean(g, [-.6, .05, .2], 2, .9); } },
+ { n: "Айс-матча", d: "Пластиковый стакан, плоская крышка, зелёный градиент", c: "#e3ead4", build(g) {
+   const rb = .4, rt = .55, h = 1.6; g.add(new THREE.Mesh(shell(rb, rt, h), M.plastic()));
+   const y = liquid(g, rb, rt, h, [[0xf1eddc, .4, .35], [0xb6d07a, .14, .3], [0x5f9a2a, .38, .25]]);
+   iceCubes(g, 4, y, rt, 3); flatLid(g, rt, h); straw(g, [-.05, .2, 0], [-.18, 2.2, .04], "#7fae46"); } },
+ { n: "Фраппе", d: "Купол, шапка сливок, шоколадный сироп и крошка печенья", c: "#eadccb", build(g) {
+   const rb = .4, rt = .56, h = 1.55; g.add(new THREE.Mesh(shell(rb, rt, h), M.plastic()));
+   liquid(g, rb, rt, h, [[0x5b3218, .55, .35], [0x8c5634, .42, .4]]);
+   cream(g, h - .02, .46, 0xfbf6ee, 0x3a1d0c); crumbs(g, h + .25, .3, 0xb07a46); domeLid(g, rt, h, true); straw(g, [.05, .3, 0], [.18, 2.5, 0], "#4a2a16", "#f5e9d8"); } },
+ { n: "Эспрессо-тоник", d: "Высокий стакан, слой эспрессо сверху, долька апельсина", c: "#f6e2c6", build(g) {
+   const rb = .36, rt = .42, h = 1.7; g.add(new THREE.Mesh(shell(rb, rt, h, .015), M.glass()));
+   const y = liquid(g, rb, rt, h, [[0xf09a2a, .55, .12], [0xf6c06a, .12, .12], [0x3a1d0a, .2, .2]]);
+   iceCubes(g, 5, y, rt, 5); orangeSlice(g, [.36, h - .02, 0], [Math.PI / 2, 0, .35]); straw(g, [-.08, .2, 0], [-.2, 2.25, 0], "#e0782a"); } },
+ { n: "Капучино", d: "Керамическая чашка с блюдцем, латте-арт «сердце»", c: "#f0e4d6", build(g) {
+   g.add(new THREE.Mesh(lathe([[0, 0], [.95, 0], [1, .04], [.98, .08], [.4, .1], [0, .1]]), M.ceramic()));
+   const c = new THREE.Mesh(shell(.32, .52, .62, .04, .04), M.ceramic()); c.position.y = .1; g.add(c);
+   const top = new THREE.Mesh(new THREE.CircleGeometry(.5, 64), new THREE.MeshPhysicalMaterial({ map: latteArt("heart"), roughness: .4, clearcoat: .3 })); top.rotation.x = -Math.PI / 2; top.position.y = .66; g.add(top);
+   const hnd = new THREE.Mesh(new THREE.TorusGeometry(.18, .045, 16, 48, Math.PI * 1.3), M.ceramic()); hnd.position.set(.6, .42, 0); hnd.rotation.z = -Math.PI * .65; g.add(hnd);
+   const sp = new THREE.Mesh(new THREE.CapsuleGeometry(.03, .7, 6, 12), new THREE.MeshStandardMaterial({ color: 0xd8d8d8, metalness: 1, roughness: .2 })); sp.rotation.set(Math.PI / 2, 0, .3); sp.position.set(-.1, .13, .72); g.add(sp); } },
+ { n: "Кофе с собой", d: "Бумажный стакан, крафт-манжета, крышка с носиком", c: "#ece2d6", build(g) {
+   g.add(new THREE.Mesh(shell(.34, .48, 1.4, .012), M.ceramic(0xfdfbf8)));
+   const sl = new THREE.Mesh(new THREE.CylinderGeometry(.455, .4, .5, 64, 1, true), M.matte(0xb88a5a, .85)); sl.position.y = .62; g.add(sl);
+   const band = new THREE.Mesh(new THREE.CylinderGeometry(.458, .445, .08, 64, 1, true), M.matte(0x2e1a0d, .6)); band.position.y = .62; g.add(band);
+   flatLid(g, .48, 1.4, 0x1d1712); const sip = new THREE.Mesh(new THREE.BoxGeometry(.14, .05, .06), M.matte(0x111111, .4)); sip.position.set(0, 1.47, .3); g.add(sip); } },
+ { n: "Колд-брю в банке", d: "Стеклянная банка с ручкой, лёд, мята", c: "#e6e0d2", build(g) {
+   const pts = [[0, 0], [.42, 0], [.46, .05], [.46, 1.2], [.4, 1.32], [.4, 1.45], [.385, 1.45], [.385, 1.33], [.445, 1.2], [.445, .06], [.4, .015], [0, .015]];
+   g.add(new THREE.Mesh(lathe(pts), M.glass()));
+   for (let i = 0; i < 3; i++) g.add(new THREE.Mesh(new THREE.TorusGeometry(.405, .01, 8, 64).rotateX(Math.PI / 2).translate(0, 1.36 + i * .03, 0), M.glass()));
+   const y = liquid(g, .445, .445, 1.2, [[0x2a1509, 1, .12]], .03); iceCubes(g, 5, y + .05, .45, 7);
+   const hnd = new THREE.Mesh(new THREE.TorusGeometry(.26, .06, 16, 48, Math.PI), M.glass()); hnd.position.set(.46, .7, 0); hnd.rotation.z = -Math.PI / 2; g.add(hnd);
+   const leaf = new THREE.Shape(); leaf.moveTo(0, 0); leaf.quadraticCurveTo(.12, .1, 0, .28); leaf.quadraticCurveTo(-.12, .1, 0, 0);
+   [0, 1.5, 3].forEach(a => { const m = new THREE.Mesh(new THREE.ShapeGeometry(leaf, 12), new THREE.MeshPhysicalMaterial({ color: 0x3f8a3a, roughness: .4, side: THREE.DoubleSide, clearcoat: .5 })); m.position.set(Math.cos(a) * .1, 1.22, Math.sin(a) * .1); m.rotation.set(-1, a, .2); g.add(m); });
+   straw(g, [.1, .2, 0], [.22, 2.0, .05], "#1d1712"); } },
+ { n: "Раф «Лаванда»", d: "Стеклянный бокал-тюльпан, нежный лавандовый цвет", c: "#ece4ee", build(g) {
+   const pts = [], n = 30; for (let i = 0; i <= n; i++) { const t = i / n; pts.push([.22 + .3 * Math.sin(t * Math.PI * .85) + .02 * t, t * 1.4]); }
+   g.add(new THREE.Mesh(lathe([[0, 0], ...pts, ...pts.slice().reverse().map(([r, y]) => [r - .014, Math.max(y, .02)]), [0, .02]]), M.glass()));
+   const lp = [[0, .02]]; for (let i = 0; i <= 24; i++) { const t = i / 30; lp.push([.2 + .3 * Math.sin(t * Math.PI * .85), t * 1.4 + .02]); } lp.push([0, 24 / 30 * 1.4 + .02]);
+   g.add(new THREE.Mesh(lathe(lp), M.liquid(0xa985c9, .3)));
+   const foam = new THREE.Mesh(new THREE.SphereGeometry(.47, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2), M.liquid(0xf2e6f6, .6)); foam.scale.y = .25; foam.position.y = 1.14; g.add(foam);
+   for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(.022, 10, 8), M.matte(0x7d5aa6, .5)); m.position.set((Math.random() - .5) * .4, 1.24, (Math.random() - .5) * .4); g.add(m); } } },
+ { n: "Мокко", d: "Стеклянная кружка, слои кофе и шоколада, маршмеллоу", c: "#ecdcca", build(g) {
+   g.add(new THREE.Mesh(shell(.42, .46, 1.1, .02), M.glass()));
+   const y = liquid(g, .42, .46, 1.1, [[0x2e1608, .45, .25], [0x6a3a1c, .35, .25], [0xe8d2b4, .18, .45]]);
+   const hnd = new THREE.Mesh(new THREE.TorusGeometry(.25, .05, 16, 48, Math.PI), M.glass()); hnd.position.set(.46, .55, 0); hnd.rotation.z = -Math.PI / 2; g.add(hnd);
+   for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .09, 20), M.liquid(i % 3 ? 0xfff8f2 : 0xf7c9d6, .7)); const a = i * .9; m.position.set(Math.cos(a) * .22 * (i % 2 + .4), y + .04 + (i % 2) * .05, Math.sin(a) * .2); m.rotation.set(Math.random(), Math.random(), Math.random()); g.add(m); } } },
+ { n: "Американо", d: "Стакан с двойными стенками, кофе «парит» в воздухе", c: "#e9e1d6", build(g) {
+   g.add(new THREE.Mesh(shell(.36, .44, 1.2, .012), M.glass()));
+   const inner = new THREE.Mesh(shell(.24, .38, 1.0, .012), M.glass()); inner.position.y = .19; g.add(inner);
+   const lq = new THREE.Group(); lq.position.y = .2; liquid(lq, .24, .38, 1.0, [[0x1e0d04, .8, .08]], .028); g.add(lq);
+   const crema = new THREE.Mesh(new THREE.CircleGeometry(.345, 48), M.liquid(0xb3733e, .5)); crema.rotation.x = -Math.PI / 2; crema.position.y = .2 + .8 * .97 + .02; g.add(crema); } },
+ { n: "Флэт уайт", d: "Маленькая чашка, латте-арт «тюльпан», печенье рядом", c: "#f1e6d8", build(g) {
+   g.add(new THREE.Mesh(lathe([[0, 0], [.75, 0], [.8, .03], [.78, .06], [.35, .08], [0, .08]]), M.ceramic(0x1d1712)));
+   const c = new THREE.Mesh(shell(.28, .42, .5, .035, .03), M.ceramic(0x1d1712)); c.position.y = .08; g.add(c);
+   const top = new THREE.Mesh(new THREE.CircleGeometry(.4, 64), new THREE.MeshPhysicalMaterial({ map: latteArt("tulip", "#b97c48"), roughness: .4, clearcoat: .3 })); top.rotation.x = -Math.PI / 2; top.position.y = .54; g.add(top);
+   const ck = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, .05, 32), M.matte(0xc98d4e, .8)); ck.position.set(.5, .11, .3); ck.rotation.z = .1; g.add(ck);
+   for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(.025, 8, 6), M.matte(0x3b1f0f)); m.position.set(.45 + (i % 2) * .08, .14, .25 + (i > 1 ? .08 : 0)); g.add(m); } } },
+ { n: "Ягодный бамбл", d: "Высокий стакан, ягоды, лёд и эспрессо сверху", c: "#f4dfe0", build(g) {
+   const rb = .34, rt = .42, h = 1.75; g.add(new THREE.Mesh(shell(rb, rt, h, .015), M.glass()));
+   const y = liquid(g, rb, rt, h, [[0xa3122c, .45, .12], [0xd84a62, .15, .15], [0x2e1608, .25, .2]]);
+   iceCubes(g, 5, y, rt, 9);
+   [[0xc0182f, .06], [0x2b2f7a, .05], [0xc0182f, .06]].forEach(([c, r], i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 16), new THREE.MeshPhysicalMaterial({ color: c, roughness: .25, clearcoat: 1 })); m.position.set(-.1 + i * .1, y + .06, .05 * i); g.add(m); });
+   straw(g, [.06, .2, 0], [.2, 2.3, 0], "#b2203a", "#fff"); } },
+];
+
+/* ---------- сцены ---------- */
+const grid = document.getElementById("grid");
+const views = [];
+V.forEach((v, i) => {
+  const card = document.createElement("article"); card.className = "card"; card.style.setProperty("--c", v.c);
+  card.innerHTML = `<span class="num">${i + 1}</span><div class="view"></div><div class="meta"><b>${v.n}</b><span>${v.d}</span></div>`;
+  grid.appendChild(card);
+  const scene = new THREE.Scene(); scene.environment = ENV;
+  const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(2, 4, 3); scene.add(key);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a6a4a, .6));
+  const g = new THREE.Group(); v.build(g); g.add(shadowPlane());
+  const box = new THREE.Box3().setFromObject(g), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+  g.position.sub(new THREE.Vector3(ctr.x, 0, ctr.z));
+  const pivot = new THREE.Group(); pivot.add(g); scene.add(pivot);
+  const cam = new THREE.PerspectiveCamera(32, 1, .1, 50);
+  const dist = Math.max(size.y, size.x) * 1.75 + .7;
+  cam.position.set(0, size.y * 1.05 + .55, dist); cam.lookAt(0, size.y * .42, 0);
+  const view = { el: card.querySelector(".view"), scene, cam, pivot, speed: .35, idx: i, target: new THREE.Vector3(0, size.y * .42, 0) };
+  card.addEventListener("mouseenter", () => view.speed = 1.2); card.addEventListener("mouseleave", () => view.speed = .35);
+  card.addEventListener("click", () => openModal(i));
+  views.push(view);
+});
+
+/* ---------- крупный просмотр ---------- */
+const modal = document.getElementById("modal"), mView = document.getElementById("mView");
+let mv = null, controls = null;
+function openModal(i) {
+  const v = views[i];
+  modal.querySelector(".box").style.setProperty("--c", V[i].c);
+  document.getElementById("mNum").textContent = i + 1;
+  document.getElementById("mT").innerHTML = `<b>${V[i].n}</b><br><span style="font-size:13px;color:#7c7064">${V[i].d}</span>`;
+  modal.hidden = false; document.body.classList.add("open");
+  const cam = v.cam.clone(); cam.position.multiplyScalar(.85);
+  controls = new OrbitControls(cam, mView); controls.target.copy(v.target); controls.enableDamping = true; controls.minDistance = 1.5; controls.maxDistance = 9; controls.update();
+  mv = { el: mView, scene: v.scene, cam, pivot: v.pivot, speed: .15 };
+}
+function closeModal() { modal.hidden = true; document.body.classList.remove("open"); controls && controls.dispose(); mv = null; }
+document.getElementById("mClose").onclick = closeModal;
+modal.addEventListener("click", e => { if (e.target === modal) closeModal(); });
+addEventListener("keydown", e => { if (e.key === "Escape" && !modal.hidden) closeModal(); });
+
+/* ---------- отрисовка ---------- */
+const clock = new THREE.Clock();
+function draw(v, t, dt) {
+  const r = v.el.getBoundingClientRect();
+  if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return;
+  v.pivot.rotation.y += dt * v.speed;
+  v.pivot.children[0].children.forEach(m => { if (m.userData.bob !== undefined) m.position.y += Math.sin(t * 2 + m.userData.bob) * .0006; });
+  v.cam.aspect = r.width / r.height; v.cam.updateProjectionMatrix();
+  const y = innerHeight - r.bottom;
+  renderer.setViewport(r.left, y, r.width, r.height); renderer.setScissor(r.left, y, r.width, r.height);
+  renderer.render(v.scene, v.cam);
+}
+function loop() {
+  const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
+  renderer.setScissorTest(false); renderer.clear(); renderer.setScissorTest(true);
+  if (mv) { controls.update(); draw(mv, t, dt); } else views.forEach(v => draw(v, t, dt));
+  requestAnimationFrame(loop);
+}
+document.getElementById("loading").remove();
+loop();
+</script>
+</body>
+</html>
