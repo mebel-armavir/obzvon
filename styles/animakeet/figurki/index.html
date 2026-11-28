@@ -58,15 +58,15 @@ const canvas = document.getElementById("gl");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.9;
+renderer.toneMappingExposure = 0.95;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const pmrem = new THREE.PMREMGenerator(renderer);
 const ENV = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
 
 /* ---------- материалы ---------- */
 const M = {
-  plastic: () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.2 }),
-  glass: () => new THREE.MeshPhysicalMaterial({ color: 0xf4fbff, roughness: 0.02, clearcoat: 1, transparent: true, opacity: 0.11, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.5, ior: 1.5 }),
+  plastic: () => Object.assign(new THREE.MeshPhysicalMaterial({ color: 0xf8fcff, roughness: 0.03, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 2.4, specularIntensity: 1 }), { userData: { glass: true } }),
+  glass: () => Object.assign(new THREE.MeshPhysicalMaterial({ color: 0xeef8ff, roughness: 0.01, clearcoat: 1, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 2.8, ior: 1.5, specularIntensity: 1 }), { userData: { glass: true } }),
   ceramic: (c = 0xfaf8f4) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.28, clearcoat: 0.6, clearcoatRoughness: 0.2 }),
   liquid: (c, r = 0.25) => new THREE.MeshPhysicalMaterial({ color: c, roughness: r, clearcoat: 0.5, clearcoatRoughness: 0.12, envMapIntensity: 0.55 }),
   ice: () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.12, clearcoat: 1, transparent: true, opacity: 0.55, envMapIntensity: 1.6 }),
@@ -95,6 +95,7 @@ function vnoise(x, y, z) {
   return l(l(l(c(0,0,0), c(1,0,0), u), l(c(0,1,0), c(1,1,0), u), v), l(l(c(0,0,1), c(1,0,1), u), l(c(0,1,1), c(1,1,1), u), v), w);
 }
 function fbm(x, y, z) { let s = 0, a = .5, f = 1; for (let i = 0; i < 5; i++) { s += a * vnoise(x * f, y * f, z * f); a *= .5; f *= 2.03; } return s; }
+const TMP = new THREE.Color(), HSL = {};
 function marbleTex(stops, mix = 1, bubbles = false, seed = 0) {
   const W = 256, H = 512, c = document.createElement("canvas"); c.width = W; c.height = H;
   const x = c.getContext("2d"), img = x.createImageData(W, H), d = img.data;
@@ -105,6 +106,7 @@ function marbleTex(stops, mix = 1, bubbles = false, seed = 0) {
       const n1 = fbm(cx + seed, cy, v * 5.5), n2 = fbm(cx * 2.2, cy * 2.2 + seed, v * 11 + 3);
       const t = v + (n1 - .5) * .42 * mix + (n2 - .5) * .12 * mix;
       let [r, g, b] = at(t); const sh = .9 + n2 * .2; r *= sh; g *= sh; b *= sh;
+      TMP.setRGB(r, g, b); TMP.getHSL(HSL); TMP.setHSL(HSL.h, Math.min(1, HSL.s * (HSL.l < .35 ? 1.9 : 1.5) + .05), HSL.l * .97); r = TMP.r; g = TMP.g; b = TMP.b;
       const k = (j * W + i) * 4; d[k] = Math.min(255, r * 255); d[k + 1] = Math.min(255, g * 255); d[k + 2] = Math.min(255, b * 255); d[k + 3] = 255; } }
   x.putImageData(img, 0, 0);
   if (bubbles) { for (let i = 0; i < 260; i++) { const bx = Math.random() * W, by = Math.random() * H, br = .6 + Math.random() * 2.2; x.fillStyle = "rgba(255,255,255," + (.25 + Math.random() * .45) + ")"; x.beginPath(); x.arc(bx, by, br, 0, 7); x.fill(); } }
@@ -125,7 +127,7 @@ function liquid(group, rb, rt, h, layers, inset = 0.035, curve = 0, opt = {}) {
   for (let i = 0; i <= n; i++) { const yy = y0 + (y1 - y0) * i / n; pts.push([rAt(rb, rt, h, yy, curve) - inset, yy]); }
   pts.push([0, y1]);
   const rough = layers[0][2] ?? .25;
-  const mat = new THREE.MeshPhysicalMaterial({ map: marbleTex(stops, opt.mix ?? 1, opt.bubbles, Math.random() * 50), roughness: Math.min(rough, .3), clearcoat: .6, clearcoatRoughness: .1, envMapIntensity: .5 });
+  const mat = new THREE.MeshPhysicalMaterial({ map: marbleTex(stops, opt.mix ?? 1, opt.bubbles, Math.random() * 50), roughness: Math.min(rough, .2), clearcoat: .8, clearcoatRoughness: .06, envMapIntensity: .35 });
   group.add(new THREE.Mesh(lathe(pts, 96), mat));
   const topR = rAt(rb, rt, h, y1, curve) - inset;
   const tc = new THREE.Color(layers.at(-1)[0]), light = tc.clone().lerp(new THREE.Color(0xffffff), .35);
@@ -133,6 +135,38 @@ function liquid(group, rb, rt, h, layers, inset = 0.035, curve = 0, opt = {}) {
   top.rotation.x = -Math.PI / 2; top.position.y = y1 + .002; group.add(top);
   return y1;
 }
+/* эффект стекла: вертикальные блики и яркая кромка */
+let STREAK = null;
+function streakTex() {
+  if (STREAK) return STREAK;
+  const c = document.createElement("canvas"); c.width = 64; c.height = 256; const x = c.getContext("2d");
+  const gx = x.createLinearGradient(0, 0, 64, 0); gx.addColorStop(0, "rgba(255,255,255,0)"); gx.addColorStop(.5, "rgba(255,255,255,1)"); gx.addColorStop(1, "rgba(255,255,255,0)");
+  x.fillStyle = gx; x.fillRect(0, 0, 64, 256);
+  x.globalCompositeOperation = "destination-in";
+  const gy = x.createLinearGradient(0, 0, 0, 256); gy.addColorStop(0, "rgba(0,0,0,0)"); gy.addColorStop(.15, "rgba(0,0,0,1)"); gy.addColorStop(.85, "rgba(0,0,0,1)"); gy.addColorStop(1, "rgba(0,0,0,0)");
+  x.fillStyle = gy; x.fillRect(0, 0, 64, 256);
+  return (STREAK = new THREE.CanvasTexture(c));
+}
+function glassFX(root) {
+  const add = [];
+  root.traverse(m => {
+    if (!m.isMesh || !m.material.userData?.glass || !m.geometry.parameters?.points) return;
+    const pts = m.geometry.parameters.points; let lo = pts[0], hi = pts[0], maxR = 0;
+    pts.forEach(p => { if (p.x > maxR) maxR = p.x; });
+    const outer = pts.filter(p => p.x > maxR * .55); lo = outer.reduce((a, b) => (b.y < a.y ? b : a)); hi = outer.reduce((a, b) => (b.y > a.y ? b : a));
+    const h = hi.y - lo.y; if (h < .3 || lo.y > .3) return;
+    const mk = (phi, w, op) => {
+      const g = new THREE.LatheGeometry([new THREE.Vector2(lo.x + .006, lo.y + h * .04), new THREE.Vector2(hi.x + .006, hi.y - h * .04)], 1, phi, w);
+      const mat = new THREE.MeshBasicMaterial({ map: streakTex(), transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      const s = new THREE.Mesh(g, mat); s.position.copy(m.position); s.userData.fx = true; add.push([m.parent, s]);
+    };
+    mk(Math.PI * .62, .2, .55); mk(Math.PI * .86, .07, .7); mk(Math.PI * 1.55, .12, .3);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(hi.x, .011, 10, 96).rotateX(Math.PI / 2).translate(0, hi.y, 0), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .02, clearcoat: 1, transparent: true, opacity: .55, envMapIntensity: 3 }));
+    rim.position.copy(m.position); add.push([m.parent, rim]);
+  });
+  add.forEach(([p, s]) => p.add(s));
+}
+
 /* капли конденсата на холодном стакане */
 function drops(group, rb, rt, h, upTo = .8, n = 110) {
   const mat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .02, clearcoat: 1, transparent: true, opacity: .26, envMapIntensity: 2.2 });
@@ -326,7 +360,7 @@ V.forEach((v, i) => {
   const scene = new THREE.Scene(); scene.environment = ENV;
   const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(2, 4, 3); scene.add(key);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8a6a4a, .6));
-  const g = new THREE.Group(); v.build(g); g.add(shadowPlane());
+  const g = new THREE.Group(); v.build(g); glassFX(g); g.add(shadowPlane());
   const box = new THREE.Box3().setFromObject(g), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
   g.position.sub(new THREE.Vector3(ctr.x, 0, ctr.z));
   const pivot = new THREE.Group(); pivot.add(g); scene.add(pivot);
