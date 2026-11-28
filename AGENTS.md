@@ -24,6 +24,7 @@
 | 3D-фигурки (12 вариантов) | /styles/animakeet/figurki/ | `styles/animakeet/figurki/index.html` |
 | Тексты продаж и ответы на возражения | — | `prodazhi.md` |
 | Программа робота для iPad | — | `robot/` |
+| «Корица ИИ» — своя бесплатная нейросеть (Ollama + Qwen2.5-Coder) | /ii/ | `ii/` |
 
 ## Обязательные правила
 
