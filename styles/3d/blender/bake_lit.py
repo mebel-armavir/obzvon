@@ -79,19 +79,27 @@ for ob in list(coll.objects):
     if ob.type != "MESH" or is_glass(ob):
         continue
     select_only(ob)
+    me = ob.data
+    uv = me.uv_layers.new(name="bake")
+    me.uv_layers.active = uv
+    # развёртку делаем на гладкой исходной сетке (до шума и подразделения): крупные куски, без «пыли»;
+    # нормали разворачиваем наружу, иначе запекается тёмная изнанка
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.008)
+    bpy.ops.object.mode_set(mode="OBJECT")
     for mdf in list(ob.modifiers):  # модификаторы применяем, иначе UV теряется при запекании
         bpy.ops.object.modifier_apply(modifier=mdf.name)
     if len(ob.data.polygons) > 40000:  # для браузера упрощаем сетку, детали остаются в запечённой текстуре
         dm = ob.modifiers.new("Decimate", "DECIMATE"); dm.ratio = 40000 / len(ob.data.polygons)
         bpy.ops.object.modifier_apply(modifier=dm.name)
     me = ob.data
-    uv = me.uv_layers.new(name="bake")
-    me.uv_layers.active = uv
-    select_only(ob)
-    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.012)
-    bpy.ops.object.mode_set(mode="OBJECT")
-    size = 2048 if len(me.polygons) > 20000 else 1024
+    if "bake" not in me.uv_layers:  # модификатор (например, ремеш) стёр развёртку: делаем заново
+        me.uv_layers.active = me.uv_layers.new(name="bake")
+        bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.008)
+        bpy.ops.object.mode_set(mode="OBJECT")
+    size = 2048 if "cream" in ob.name else 1024
     print("bake", ob.name, size, flush=True)
     px = bake_float(ob, size)
     rgb = px[..., :3]
