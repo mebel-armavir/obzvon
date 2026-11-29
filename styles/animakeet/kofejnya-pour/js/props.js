@@ -46,8 +46,8 @@ function cinnamonGeometry() {
 }
 
 export class Props {
-  constructor(scene, { beans = 16, sticks = 2, shadows = true } = {}) {
-    this.shadows = shadows;
+  constructor(scene, { beans = 16, sticks = 2, shadows = true, size = 1 } = {}) {
+    this.shadows = shadows; this.size = size;
     this.group = new THREE.Group(); scene.add(this.group);
     this.items = [];
     const beanMat = new THREE.MeshPhysicalMaterial({ color: 0x3a1d0d, roughness: .38, clearcoat: .7, clearcoatRoughness: .25, sheen: .4, sheenColor: new THREE.Color(0x8a4a20) });
@@ -57,7 +57,7 @@ export class Props {
     for (let i = 0; i < sticks; i++) this.add(new THREE.Mesh(this.stickGeo, barkMat), .11 + Math.random() * .03);
   }
   add(mesh, s) {
-    mesh.scale.setScalar(s); mesh.castShadow = this.shadows;
+    mesh.scale.setScalar(s * this.size); mesh.castShadow = this.shadows;
     mesh.rotation.set(Math.random() * 6.3, Math.random() * 6.3, Math.random() * 6.3);
     this.group.add(mesh);
     this.items.push({ mesh, home: new THREE.Vector3(), spin: new THREE.Vector3((Math.random() - .5) * .6, (Math.random() - .5) * .6, (Math.random() - .5) * .4), ph: Math.random() * 6.3 });

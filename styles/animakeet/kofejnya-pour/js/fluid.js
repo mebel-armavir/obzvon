@@ -182,7 +182,7 @@ export class Drops {
 export class Pool {
   constructor(scene, q, normalMap) {
     this.rings = q.poolRings; this.seg = q.poolSeg;
-    this.center = new THREE.Vector3(); this.R = 0; this.volume = 0; this.waves = []; this.active = false;
+    this.center = new THREE.Vector3(); this.R = 0; this.volume = 0; this.maxVolume = Infinity; this.waves = []; this.active = false;
     this.phase = Array.from({ length: 7 }, () => Math.random() * 6.28);
     const n = (this.rings + 1) * this.seg + 1;
     const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), idx = [];
@@ -195,14 +195,15 @@ export class Pool {
     this.geo.setAttribute("position", new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
     this.geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
     this.geo.setIndex(idx);
-    this.mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .1, clearcoat: .7, clearcoatRoughness: .05, envMapIntensity: .32, specularIntensity: .6,
-      normalMap, normalScale: new THREE.Vector2(.12, .12) });
+    // жидкость: гладкая, почти без собственного блеска — всю «зеркальность» даёт настоящее отражение (puddle.js)
+    this.mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .16, clearcoat: .35, clearcoatRoughness: .08, envMapIntensity: .22, specularIntensity: .5,
+      normalMap, normalScale: new THREE.Vector2(.1, .1) });
     this.mesh = new THREE.Mesh(this.geo, this.mat); this.mesh.receiveShadow = true; this.mesh.visible = false; this.mesh.frustumCulled = false;
     scene.add(this.mesh);
     this.cDark = new THREE.Color(0x2e1206); this.cEdge = new THREE.Color(0x8a4516); this.cCrema = new THREE.Color(0xa8622a);
   }
   start(p) { if (this.active) return; this.active = true; this.center.set(p.x, 0, p.z); this.mesh.visible = true; }
-  add(vol) { this.volume += vol; }
+  add(vol) { this.volume = Math.min(this.maxVolume, this.volume + vol); }   // лужа не разливается шире заданного размера
   wave(x, z, amp, t) { this.waves.push({ x, z, amp, t0: t }); if (this.waves.length > 40) this.waves.shift(); }
   edge(a, t) {   // неровный край лужи
     const ph = this.phase;
@@ -235,12 +236,11 @@ export class Pool {
       }
       h += .0025 * Math.sin(x * 9 + t * 1.3) * Math.sin(z * 7 - t);       // лёгкая живая рябь
       pos[k * 3] = x; pos[k * 3 + 1] = floorY + .002 + base + h * (base / H); pos[k * 3 + 2] = z;
-      const c = tmp.set(0, 0, 0);
-      const thin = 1 - e;                                                 // у тонкого края кофе светлее, янтарный
-      const cr = Math.max(0, 1 - rn * 3) * .25;                           // у центра падения — пятно крема
-      col[k * 3] = this.cDark.r + (this.cEdge.r - this.cDark.r) * thin + (this.cCrema.r - this.cDark.r) * cr;
-      col[k * 3 + 1] = this.cDark.g + (this.cEdge.g - this.cDark.g) * thin + (this.cCrema.g - this.cDark.g) * cr;
-      col[k * 3 + 2] = this.cDark.b + (this.cEdge.b - this.cDark.b) * thin + (this.cCrema.b - this.cDark.b) * cr;
+      // в цвете вершины храним не цвет, а параметры: r — тонкий край (там кофе светлее, янтарный), g — пятно крема у центра.
+      // Настоящий цвет подставляет шейдер из палитры напитка (puddle.js) — так лужа плавно меняет цвет при переключении.
+      col[k * 3] = 1 - e;
+      col[k * 3 + 1] = Math.max(0, 1 - rn * 3) * .25;
+      col[k * 3 + 2] = 0;
     };
     writeV(0, cx, cz, 0);
     for (let r = 0; r <= this.rings; r++) {

@@ -10,6 +10,7 @@ import { DRINKS } from "./drinks.js";
 import { Props } from "./props.js";
 import { Stage } from "./stage.js";
 import { PALETTES } from "./palettes.js";
+import { Mirror, Steam, puddleMaterial, NO_MIRROR } from "./puddle.js";
 
 const gsap = window.gsap, ScrollTrigger = window.ScrollTrigger;
 gsap.registerPlugin(ScrollTrigger, window.ScrollToPlugin);
@@ -37,11 +38,13 @@ const canvas = $("#scene");
 const R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", stencil: false });
 let dpr = LOW ? RES.min : RES.max;
 const view = { w: 0, h: 0 };
+let mirror = null;
 function resize(force) {           // размер по самому canvas (100lvh): адресная строка iOS не пересоздаёт буферы
   const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
   if (!force && w === view.w && h === view.h) return false;
   view.w = w; view.h = h; R.setPixelRatio(dpr); R.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
+  mirror && mirror.resize();
   return true;
 }
 R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.outputColorSpace = THREE.SRGBColorSpace;
@@ -75,7 +78,13 @@ function floorFade() {
 const floorMat = new THREE.MeshPhysicalMaterial({ color: 0x1c110a, roughness: .42, specularIntensity: .45, clearcoat: .4, clearcoatRoughness: .35,
   alphaMap: floorFade(), transparent: true, depthWrite: false });
 const floor = new THREE.Mesh(new THREE.CircleGeometry(13, 160), floorMat);
-floor.rotation.x = -Math.PI / 2; floor.position.x = .7; floor.receiveShadow = true; floor.renderOrder = -10; scene.add(floor);
+floor.rotation.x = -Math.PI / 2; floor.position.x = .7; floor.receiveShadow = true; floor.renderOrder = -10; floor.layers.set(NO_MIRROR); scene.add(floor);
+camera.layers.enable(NO_MIRROR);
+
+// зеркальное отражение для лужи: на телефоне в половинном разрешении, на мониторе — чуть выше
+mirror = new Mirror(R, { scale: LOW ? .35 : mobile ? .45 : .55 }); mirror.y = .028; mirror.resize();
+const PUDDLE_R = mobile ? .88 : 1.2;                            // радиус лужи под напитком (раньше растекалась на весь экран)
+const steam = new Steam(scene, { count: LOW ? 3 : 5, octaves: mobile ? 3 : 4 });
 
 // фон, туман, отражения и свет в палитре текущего напитка (palettes.js)
 const stage = new Stage(R, scene, { floorMat, rims: [rim, rim2], hemi, palette: PALETTES.intro });
@@ -109,7 +118,7 @@ function prepare(root, shadowUrl) {
     const t = texLoader.load(shadowUrl); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO;
     const box = new THREE.Box3().setFromObject(root);
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(.36, .36), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: .85, depthWrite: false, toneMapped: false }));
-    sh.rotation.x = -Math.PI / 2; sh.position.y = box.min.y + .0004; sh.userData.shadow = true; sh.renderOrder = -1;
+    sh.rotation.x = -Math.PI / 2; sh.position.y = box.min.y + .0004; sh.userData.shadow = true; sh.renderOrder = -1; sh.layers.set(NO_MIRROR);
     root.add(sh);
   }
 }
@@ -168,6 +177,9 @@ function buildFluid() {
   stream = new Stream(scene, Q);
   drops = new Drops(scene, Q, stream.mat);
   pool = new Pool(scene, Q, stream.normal.clone());
+  pool.mesh.layers.set(NO_MIRROR);                               // лужа не отражается сама в себе
+  pool.maxVolume = Math.PI * .03 * PUDDLE_R * PUDDLE_R;
+  stage.puddle = puddleMaterial(pool.mat, mirror); stage.steamU = steam.uniforms; stage.apply();
 }
 
 function startIntro() {
@@ -192,7 +204,14 @@ function finishIntro() {
   if (introDone) return; introDone = true;
   const c0 = pool && pool.active ? pool.center : new THREE.Vector3(.7, 0, 0);
   carousel.start(c0);
-  menuProps.scatter(new THREE.Vector3(c0.x, 1.05, -.6), 2.6, .8, 1.2, .2, [{ p: new THREE.Vector3(c0.x, .7, 0), r: 1.1 }]); menuProps.group.visible = true;
+  steam.place(new THREE.Vector3(c0.x, 0, c0.z), PUDDLE_R);
+  // зёрна и корица — только вокруг и позади напитка, не над текстом и не на соседних напитках
+  const wideScr = view.w / view.h > 1;
+  const avoid = [{ p: new THREE.Vector3(c0.x, .7, c0.z), r: wideScr ? 1.05 : 1.25 }, { p: new THREE.Vector3(c0.x + (wideScr ? 2.2 : 1.45), .6, c0.z + (wideScr ? -1.35 : -1.6)), r: .85 },
+                 { p: new THREE.Vector3(c0.x - (wideScr ? 1.54 : 1.45), .6, c0.z + (wideScr ? -3.24 : -1.6)), r: .85 }];
+  if (wideScr) menuProps.scatter(new THREE.Vector3(c0.x + .9, 1.3, c0.z - 1.1), 1.9, .7, .8, .2, avoid);
+  else menuProps.scatter(new THREE.Vector3(c0.x, .95, c0.z - 2.1), 1.5, .35, .45, .3, avoid);   // за напитком, ниже шапки
+  menuProps.group.visible = true;
   menuProps.group.scale.setScalar(.001); gsap.to(menuProps.group.scale, { x: 1, y: 1, z: 1, duration: 1.6, delay: .4, ease: "expo.out" });
   gsap.to(".menu-ui", { opacity: 1, duration: 1, delay: .3 });
   $("#skip").classList.add("hide");
@@ -200,7 +219,7 @@ function finishIntro() {
 $("#skip").onclick = () => {          // пропустить: мгновенно ставим финальное состояние и едем к меню
   stopAuto(); gsap.globalTimeline.getChildren().forEach(t => t !== autoTween && t.progress && t.progress(1));
   flowScale.v = 0; tilt.v = 1.62; cup.visible = false;
-  if (pool) { pool.start(new THREE.Vector3(.7, 0, 0)); pool.volume = Math.max(pool.volume, .5); }
+  if (pool) { pool.start(new THREE.Vector3(.7, 0, 0)); pool.volume = pool.maxVolume; }
   if (stream) stream.nodes.length = 0;
   gsap.to(window, { scrollTo: menuEl.offsetTop, duration: 1.2, ease: "power2.inOut" });
   finishIntro();
@@ -260,7 +279,7 @@ $("#toMenu").onclick = e => { e.preventDefault(); if (!introDone) $("#skip").cli
 /* ---------------- 3D-зёрна и корица ---------------- */
 const introProps = new Props(scene, { beans: LOW ? 8 : 14, sticks: 2 });
 introProps.scatter(CUP_POS.clone().add(new THREE.Vector3(.5, -.5, -.6)), 2.3, 1.7, 1.2, .3, [{ p: CUP_POS, r: 1.35 }]);
-const menuProps = new Props(scene, { beans: LOW ? 5 : 9, sticks: 2, shadows: false });   // парящие детали меню без тени: тёмные пятна на луже отвлекали от напитка
+const menuProps = new Props(scene, { beans: LOW ? 5 : mobile ? 6 : 8, sticks: mobile ? 1 : 2, shadows: false, size: mobile ? .72 : .8 });   // парящие детали меню без тени: тёмные пятна на луже отвлекали от напитка
 menuProps.group.visible = false;
 function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 1800); }
 
@@ -293,6 +312,8 @@ function adapt(realDt, now) {
 }
 
 let visible = true;
+const hideGlass = () => { for (const k in glassCache) glassCache[k].visible = false; };
+const showGlass = () => { for (const k in glassCache) glassCache[k].visible = true; };
 function frame(now) {
   requestAnimationFrame(frame);
   const realDt = Math.min(clock.getDelta(), .25), dt = Math.min(realDt, 1 / 30), t = clock.elapsedTime;
@@ -309,7 +330,7 @@ function frame(now) {
     const c = carousel.center, z = carousel.zoom.v;
     const shift = (aspect > 1 ? -.95 : 0);                               // на широком экране напиток правее центра, слева текст
     T.x += (c.x - .7 + shift) * Math.min(1, p * 1.2); P.x += (c.x - .7 + shift) * Math.min(1, p * 1.2);
-    if (aspect < 1) { const k = Math.min(1, p * 1.2); T.y -= .82 * k; P.z += 1.3 * k; P.y += .2 * k; }   // телефон: напиток выше текста
+    if (aspect < 1) { const k = Math.min(1, p * 1.2); T.y -= .74 * k; P.z += .55 * k; P.y += .12 * k; }   // телефон: напиток крупнее и выше текста
     P.lerp(V1.set(c.x, 1.25, c.z + 3.3), z * .75); T.lerp(V2.set(c.x, .62, c.z), z);
     FOCUS.set(c.x, .62, c.z).lerp(T, 1 - Math.min(1, p * 1.2));
   }
@@ -329,6 +350,12 @@ function frame(now) {
   if (!introDone || p < .98) introProps.update(dt, t);
   if (menuProps.group.visible) menuProps.update(dt, t);
   stage.update(camera, FOCUS, aspect);
+  steam.update(t, camera);
+  // отражение в луже: только когда она видна; стекло с преломлением в отражении скрываем (иначе ещё один дорогой проход)
+  if (pool && pool.active) {
+    if (stage.puddle) stage.puddle.uTexel.value.set(1.5 / mirror.rt.width, 1.5 / mirror.rt.height);
+    mirror.render(scene, camera, hideGlass, showGlass);
+  }
   R.render(scene, camera);
 }
 function simulate(dt, t) {

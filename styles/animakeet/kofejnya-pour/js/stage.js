@@ -5,7 +5,7 @@
 import * as THREE from "three";
 
 const gsap = window.gsap;
-const KEYS = ["bg", "glow", "floor", "rim", "env", "shade"];
+const KEYS = ["bg", "glow", "floor", "rim", "env", "shade", "pool", "poolEdge", "crema"];
 
 export class Stage {
   constructor(R, scene, { floorMat, rims = [], hemi, palette }) {
@@ -15,6 +15,8 @@ export class Stage {
     this.cur = {}; this.from = {}; this.to = {};
     KEYS.forEach(k => { this.cur[k] = new THREE.Color(palette[k]); this.from[k] = new THREE.Color(); this.to[k] = new THREE.Color(); });
     this.mix = { t: 1 }; this.tween = null; this.palette = palette;
+    this.steam = { cur: palette.steam ?? 1, from: 0, to: 0 };
+    this.puddle = null; this.steamU = null;          // подключаются позже: uniforms лужи и пара
 
     // фон: полноэкранный градиент, рисуется первым, без глубины (дёшево: один треугольник на пиксель экрана)
     this.uniforms = {
@@ -79,6 +81,7 @@ export class Stage {
     if (p === this.palette && !this.tween) return;
     this.palette = p;
     KEYS.forEach(k => { this.from[k].copy(this.cur[k]); this.to[k].set(p[k]); });
+    this.steam.from = this.steam.cur; this.steam.to = p.steam ?? 1;
     if (this.tween) this.tween.kill();
     this.mix.t = 0;
     let envSet = false;
@@ -94,7 +97,9 @@ export class Stage {
 
   apply() {
     const t = this.mix.t, c = this.cur;
-    if (this.tween) KEYS.forEach(k => c[k].lerpColors(this.from[k], this.to[k], t));
+    if (this.tween) { KEYS.forEach(k => c[k].lerpColors(this.from[k], this.to[k], t)); this.steam.cur = this.steam.from + (this.steam.to - this.steam.from) * t; }
+    if (this.puddle) { this.puddle.uDeep.value.copy(c.pool); this.puddle.uEdge.value.copy(c.poolEdge); this.puddle.uCrema.value.copy(c.crema); }
+    if (this.steamU) { this.steamU.uAmount.value = this.steam.cur; this.steamU.uColor.value.copy(c.env).lerp(this.white || (this.white = new THREE.Color(1, 1, 1)), .55); }
     this.uniforms.uBg.value.copy(c.bg); this.uniforms.uGlow.value.copy(c.glow);
     this.scene.fog.color.copy(c.bg).lerp(c.glow, .18);                 // пол уходит в тот же тон, что и фон за ним
     if (this.floorMat) this.floorMat.color.copy(c.floor);

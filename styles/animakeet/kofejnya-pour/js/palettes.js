@@ -5,34 +5,37 @@
  * floor — цвет полированной поверхности, на которой стоит напиток;
  * rim   — цвет контрового света и бликов на стекле/фарфоре (обводит силуэт модели);
  * env   — цвет световых панелей, которые отражаются в стекле и глазури;
- * shade — цвет затемнения под текстом (rgb без прозрачности) — отвечает за читаемость названия и цены.
+ * shade — цвет затемнения под текстом (rgb без прозрачности) — отвечает за читаемость названия и цены;
+ * pool / poolEdge / crema — лужа: глубокий цвет в толще, светлый янтарь у тонкого края, пятно крема у центра;
+ * steam — сила пара над лужей (1 — горячий напиток, 0.2–0.35 — холодный, лёгкая дымка).
  *
  * Ключ — id напитка из drinks.js. "intro" — палитра вступления (до карусели).
  */
 export const PALETTES = {
-  intro:          { bg: "#0b0705", glow: "#2c170b", floor: "#1c110a", rim: "#ffa955", env: "#ffcf96", shade: "#140d09" },
+  intro:          { bg: "#0b0705", glow: "#2c170b", floor: "#1c110a", rim: "#ffa955", env: "#ffcf96", shade: "#140d09", pool: "#2b1106", poolEdge: "#8a4516", crema: "#a8622a", steam: 1 },
 
   // Айс-латте — холодный кофейный: дымчатый графит с прохладным бликом
-  "1_latte_tall": { bg: "#08090b", glow: "#33302d", floor: "#15130f", rim: "#bcd4e8", env: "#e6ddd2", shade: "#0c0c0d" },
+  "1_latte_tall": { bg: "#08090b", glow: "#33302d", floor: "#15130f", rim: "#bcd4e8", env: "#e6ddd2", shade: "#0c0c0d", pool: "#24130a", poolEdge: "#8c5a32", crema: "#b78755", steam: 0.25 },
   // Капучино — тёплый кофейный, карамельный
-  cappuccino:     { bg: "#110704", glow: "#5a3014", floor: "#22130a", rim: "#ffb066", env: "#ffcf96", shade: "#150b06" },
+  cappuccino:     { bg: "#110704", glow: "#5a3014", floor: "#22130a", rim: "#ffb066", env: "#ffcf96", shade: "#150b06", pool: "#2e1307", poolEdge: "#94501c", crema: "#b8773e", steam: 1 },
   // Флэт уайт — бархатный молочно-кофейный
-  flat_white:     { bg: "#0f0907", glow: "#4a3222", floor: "#20150e", rim: "#f2c49a", env: "#ffd9b6", shade: "#140c08" },
+  flat_white:     { bg: "#0f0907", glow: "#4a3222", floor: "#20150e", rim: "#f2c49a", env: "#ffd9b6", shade: "#140c08", pool: "#2a1209", poolEdge: "#8f5228", crema: "#bb8252", steam: 1 },
   // Латте — мягкий кремовый кофейный
-  latte:          { bg: "#110b07", glow: "#5a4330", floor: "#231910", rim: "#ffd9b0", env: "#ffe4c6", shade: "#150e09" },
+  latte:          { bg: "#110b07", glow: "#5a4330", floor: "#231910", rim: "#ffd9b0", env: "#ffe4c6", shade: "#150e09", pool: "#331a0c", poolEdge: "#a2683a", crema: "#c79a6a", steam: 1 },
   // Латте со сливками — сливочная ваниль и карамель
-  "3_latte_ribbed": { bg: "#120c08", glow: "#62492f", floor: "#251a11", rim: "#ffe0bb", env: "#ffe8cc", shade: "#160f0a" },
+  "3_latte_ribbed": { bg: "#120c08", glow: "#62492f", floor: "#251a11", rim: "#ffe0bb", env: "#ffe8cc", shade: "#160f0a", pool: "#36200f", poolEdge: "#a8723f", crema: "#cfa173", steam: 0.9 },
   // Эспрессо — глубокий тёмно-коричневый
-  espresso:       { bg: "#050302", glow: "#24140b", floor: "#110a06", rim: "#ff9a4a", env: "#ffb873", shade: "#0b0503" },
+  espresso:       { bg: "#050302", glow: "#24140b", floor: "#110a06", rim: "#ff9a4a", env: "#ffb873", shade: "#0b0503", pool: "#1c0903", poolEdge: "#7a3510", crema: "#9c5520", steam: 1 },
   // Американо — тёмная обжарка с янтарём
-  americano:      { bg: "#0a0503", glow: "#3d1f0e", floor: "#190e07", rim: "#ffa95a", env: "#ffc283", shade: "#0e0704" },
+  americano:      { bg: "#0a0503", glow: "#3d1f0e", floor: "#190e07", rim: "#ffa95a", env: "#ffc283", shade: "#0e0704", pool: "#220c04", poolEdge: "#82401a", crema: "#a35e2a", steam: 1 },
   // Мокко — горький шоколад, тёплый какао-оттенок
-  mocha:          { bg: "#0b0605", glow: "#3a1f16", floor: "#1a0e0a", rim: "#ff9f78", env: "#ffc09c", shade: "#0f0807" },
+  mocha:          { bg: "#0b0605", glow: "#3a1f16", floor: "#1a0e0a", rim: "#ff9f78", env: "#ffc09c", shade: "#0f0807", pool: "#230d07", poolEdge: "#7c3a1f", crema: "#9a5634", steam: 1 },
   // Айс-латте с трубочкой — холодный: кофе со льдом, сине-стальной блик
-  "4_latte_straw": { bg: "#07090b", glow: "#2b3337", floor: "#121517", rim: "#a9c9de", env: "#d9e4ec", shade: "#0a0c0d" },
+  "4_latte_straw": { bg: "#07090b", glow: "#2b3337", floor: "#121517", rim: "#a9c9de", env: "#d9e4ec", shade: "#0a0c0d", pool: "#24140b", poolEdge: "#87583a", crema: "#b38a64", steam: 0.25 },
   // Матча латте — глубокий приглушённый зелёный
-  "2_matcha_short": { bg: "#050a05", glow: "#23391a", floor: "#0f170c", rim: "#cfe596", env: "#e2f0c0", shade: "#070c06" },
+  "2_matcha_short": { bg: "#050a05", glow: "#23391a", floor: "#0f170c", rim: "#cfe596", env: "#e2f0c0", shade: "#070c06", pool: "#142208", poolEdge: "#5d8a2a", crema: "#a4c46a", steam: 0.35 },
 };
 
 // Ягодные напитки (если появятся в меню): добавьте запись с их id, например
-// berry_raf: { bg: "#0d0408", glow: "#4a1328", floor: "#1c0a12", rim: "#ff8fb0", env: "#ffc2d4", shade: "#11060a" },
+// berry_raf: { bg: "#0d0408", glow: "#4a1328", floor: "#1c0a12", rim: "#ff8fb0", env: "#ffc2d4", shade: "#11060a",
+//              pool: "#2a0812", poolEdge: "#8a2342", crema: "#c45a7a", steam: .3 },
