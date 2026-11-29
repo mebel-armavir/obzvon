@@ -104,15 +104,20 @@ for ob in list(coll.objects):
     px = bake_float(ob, size)
     rgb = px[..., :3]
     covered = rgb.max(-1)[rgb.max(-1) > 1e-6]  # только запечённые пиксели, без пустых полей развёртки
-    gain = float(min(1.0, .97 / max(np.percentile(covered, 99.5), 1e-4)))
-    lit = np.dstack([srgb(rgb * gain), np.ones(rgb.shape[:2])])
-    med = float(np.median(srgb(covered * gain)))
+    med = float(np.median(srgb(covered)))
     print("check", ob.name, "яркость", round(med, 2), "ТЁМНО!" if med < .25 else "ok", flush=True)
-    baked.append((ob, lit, size, gain))
+    baked.append((ob, np.dstack([rgb, np.ones(rgb.shape[:2])]), size, 1.0))
 
 # заменяем материалы на запечённые текстуры (до экспорта, после всех запеканий)
 for ob, lit, size, gain in baked:
-    img = save_png(lit, out / f"{ob.name}_lit.png", size)
+    # сохраняем с цветокоррекцией сцены (AgX Punchy, экспозиция), как у рендеров: в браузере цвет 1:1 без пересчёта
+    f = bpy.data.images.new(ob.name + "_f", size, size, alpha=True, float_buffer=True)
+    f.pixels[:] = lit.astype(np.float32).ravel()
+    path = out / f"{ob.name}_lit.png"
+    scene.render.image_settings.file_format = "PNG"; scene.render.image_settings.color_mode = "RGB"
+    f.save_render(str(path), scene=scene)
+    bpy.data.images.remove(f)
+    img = bpy.data.images.load(str(path))
     m = bpy.data.materials.new(ob.name + "_lit"); m.use_nodes = True
     nt = m.node_tree; b = nt.nodes["Principled BSDF"]
     t = nt.nodes.new("ShaderNodeTexImage"); t.image = img

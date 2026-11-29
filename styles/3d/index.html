@@ -49,7 +49,8 @@ h1 i{color:#b5793f}
 <script type="module">
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { studioEnv, setupRenderer, loadLit } from "./lit.js";
+import { studioEnv, setupRenderer, loadLit, backdrop } from "./lit.js";
+const BK = 1.0; // яркость фона (подобрана, чтобы совпадать с фоном страницы)
 
 const M = [
   { id: "1_latte_tall", n: "Айс-латте", d: "Высокий стакан, молоко снизу, эспрессо растекается сверху, лёд, крема" },
@@ -72,8 +73,7 @@ function init() {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   setupRenderer(renderer);
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xebe7e2);
+  scene = new THREE.Scene(); backdrop(scene, BK);
   scene.environment = studioEnv(renderer);
   cam = new THREE.PerspectiveCamera(24, 1, .01, 10);
   controls = new OrbitControls(cam, canvas); controls.enableDamping = true; controls.enablePan = false;

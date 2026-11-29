@@ -36,7 +36,8 @@ h1 i{color:#b5793f}
 </head>
 <body>
 <div class="wrap">
-<h1>Латте со сливками: <i>было и стало</i></h1>
+<h1>Напиток: <i>было и стало</i></h1>
+<p class="bar" style="font-size:13px">Напитки: <a href="?id=1_latte_tall">айс-латте</a> · <a href="?id=2_matcha_short">айс-матча</a> · <a href="?id=3_latte_ribbed">латте со сливками</a> · <a href="?id=4_latte_straw">айс-латте с трубочкой</a></p>
 <p class="lead">Слева картинка из Blender. В середине 3D, которое было на сайте. Справа новое 3D: свет, тени и объём просчитаны в Blender и «запечены» в модель, стекло живое, с преломлением и бликами. Модели можно крутить пальцем или мышкой.</p>
 <div class="bar"><button class="btn" id="spin">Вращать</button><button class="btn alt" id="reset">Вернуть ракурс</button></div>
 <div class="grid">
@@ -56,7 +57,15 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 const STAGE = 0xebe7e2;
 // ракурс как у камеры Cam_3_latte_ribbed_0 в Blender (85 мм, кадр 4:5)
-const CAM_POS = new THREE.Vector3(0, .0992, .6621), TARGET = new THREE.Vector3(0, .0719, 0), FOV = 23.9;
+const CAMS = { // Blender Cam_<id>_0: [высота камеры, расстояние, наклон вниз в радианах]
+  "1_latte_tall": [.088, .62, .0389], "2_matcha_short": [.0608, .5056, .0329],
+  "3_latte_ribbed": [.0992, .6621, .0411], "4_latte_straw": [.124, .7485, .0454] };
+const NAMES = { "1_latte_tall": "Айс-латте", "2_matcha_short": "Айс-матча", "3_latte_ribbed": "Латте со сливками", "4_latte_straw": "Айс-латте с трубочкой" };
+const ID = CAMS[new URLSearchParams(location.search).get("id")] ? new URLSearchParams(location.search).get("id") : "3_latte_ribbed";
+const [ch, cd, tilt] = CAMS[ID];
+const CAM_POS = new THREE.Vector3(0, ch, cd), TARGET = new THREE.Vector3(0, ch - Math.tan(tilt) * cd, 0), FOV = 23.9;
+document.querySelector("h1").innerHTML = `${NAMES[ID]}: <i>было и стало</i>`;
+document.querySelector(".view img").src = `renders/${ID}_1.jpg`;
 
 // Студия как в Blender: окно (ключевой свет), заполняющий, контровой и тёплый фон — для отражений в стекле и сливках
 function studioEnv(renderer) {
@@ -92,7 +101,7 @@ function makeView(canvas, mode) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), .04).texture;
     const key = new THREE.DirectionalLight(0xfff4e6, 2.2); key.position.set(-1, 2, 1.2); scene.add(key);
-    new GLTFLoader().load("glb/3_latte_ribbed.glb", g => {
+    new GLTFLoader().load(`glb/${ID}.glb`, g => {
       g.scene.traverse(o => {
         if (o.isMesh && o.material.transmission > 0) {
           o.material = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .02, clearcoat: 1, clearcoatRoughness: .03, transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 2.6 });
@@ -102,9 +111,10 @@ function makeView(canvas, mode) {
       scene.add(g.scene); st.hidden = true;
     }, undefined, () => st.textContent = "Не удалось загрузить");
   } else {                        // новое: запечённый свет + живое стекло
-    renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = .82;
+    renderer.toneMapping = THREE.NoToneMapping;
     scene.environment = studioEnv(renderer);
-    new GLTFLoader().load("glb_lit/3_latte_ribbed_lit.glb", g => {
+    scene.add(new THREE.Mesh(new THREE.SphereGeometry(4, 32, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(STAGE).multiplyScalar(+(new URLSearchParams(location.search).get("bk") || 1)), side: THREE.BackSide })));
+    new GLTFLoader().load(`glb_lit/${ID}_lit.glb`, g => {
       g.scene.traverse(o => {
         if (!o.isMesh) return;
         const ud = o.userData;
@@ -114,12 +124,13 @@ function makeView(canvas, mode) {
           o.material = new THREE.MeshPhysicalMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 1 / ud.bake_gain,
             roughness: /cream/.test(o.name) ? .42 : .3, specularIntensity: liquid ? 0 : .35, envMapIntensity: .6 });
         } else if (o.material.transmission > 0) {
-          o.material = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0, roughness: .015, transmission: 1, thickness: .004,
-            ior: 1.5, specularIntensity: 1, envMapIntensity: 1.1, attenuationColor: new THREE.Color(.96, .98, .97), attenuationDistance: .25 });
+          const ice = /ice/.test(o.name);
+          o.material = new THREE.MeshPhysicalMaterial({ color: ice ? 0xf4f9ff : 0xffffff, metalness: 0, roughness: ice ? .06 : .015, transmission: 1, thickness: ice ? .012 : .004,
+            ior: ice ? 1.31 : 1.5, specularIntensity: 1, envMapIntensity: .4, attenuationColor: new THREE.Color(.96, .98, .97), attenuationDistance: .25 });
         }
       });
       scene.add(g.scene);
-      const sh = new THREE.TextureLoader().load("glb_lit/3_latte_ribbed_shadow.png", t => { t.colorSpace = THREE.SRGBColorSpace; });
+      const sh = new THREE.TextureLoader().load(`glb_lit/${ID}_shadow.png`, t => { t.colorSpace = THREE.SRGBColorSpace; });
       const plane = new THREE.Mesh(new THREE.PlaneGeometry(.36, .36), new THREE.MeshBasicMaterial({ map: sh, transparent: true, opacity: .45, depthWrite: false, toneMapped: false }));
       plane.rotation.x = -Math.PI / 2; plane.position.y = .0004; scene.add(plane);
       st.hidden = true;
