@@ -31,9 +31,14 @@ export class Carousel {
     if (this.items[i]) return this.items[i];
     const holder = new THREE.Group(); holder.visible = false; this.scene.add(holder);
     this.items[i] = holder;
-    const model = await this.loadModel(this.drinks[i].model);
-    // нормируем размер: все напитки примерно одного визуального роста, ставим на пол
-    const box = new THREE.Box3().setFromObject(model), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+    let model;
+    try { model = await this.loadModel(this.drinks[i].model, this.drinks[i].shadow); }
+    catch (e) { console.warn("Модель не загрузилась:", this.drinks[i].model); model = new THREE.Group(); const m = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, .1)); m.visible = false; model.add(m); }
+    // нормируем размер: все напитки примерно одного визуального роста, ставим на пол (тень в размер не входит)
+    const box = new THREE.Box3();
+    model.updateMatrixWorld(true);
+    model.traverse(o => { if (o.isMesh && !o.userData.shadow) box.expandByObject(o); });
+    const size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
     const k = 1.25 / Math.max(size.y, size.x * .78, size.z * .78);
     model.scale.setScalar(k);
     model.position.set(-ctr.x * k, -box.min.y * k + .03, -ctr.z * k);
@@ -95,26 +100,28 @@ export class Carousel {
   }
   writeInfo(i, first, dir = 1) {
     const d = this.drinks[i], I = this.info;
-    const parts = [I.key, I.name, I.desc, I.price, I.meta];
+    const parts = [I.key, I.name, I.desc, I.price, I.meta, I.feats].filter(Boolean);
     const fill = () => {
-      I.key.innerHTML = [...d.key].map(ch => `<span>${ch === " " ? "&nbsp;" : ch}</span>`).join("");
-      I.name.textContent = d.name; I.desc.textContent = d.desc;
+      I.key.innerHTML = d.name.split(" ").map(w => `<span class="w">${[...w].map(ch => `<span>${ch}</span>`).join("")}</span>`).join(" ");
+      I.name.textContent = d.key; I.desc.textContent = d.desc;
       I.price.innerHTML = `${d.price}<small> ₽</small>`;
       I.comp.textContent = d.comp; I.vol.textContent = d.volume;
       I.count.textContent = `${String(i + 1).padStart(2, "0")} / ${String(this.drinks.length).padStart(2, "0")}`;
+      if (I.hit) I.hit.hidden = !d.hit;
+      if (I.dots) [...I.dots.children].forEach((b, k) => b.classList.toggle("on", k === i));
       this.onTheme && this.onTheme(d);
     };
     if (first) {
       fill();
-      gsap.from(I.key.children, { yPercent: 110, opacity: 0, duration: 1, stagger: .035, ease: "expo.out", delay: .4 });
-      gsap.from([I.name, I.desc, I.price, I.meta], { y: 24, opacity: 0, duration: .9, stagger: .08, ease: "power3.out", delay: .6 });
+      gsap.from(I.key.querySelectorAll(".w > span"), { yPercent: 110, opacity: 0, duration: 1, stagger: .035, ease: "expo.out", delay: .4 });
+      gsap.from(parts.slice(1), { y: 24, opacity: 0, duration: .9, stagger: .08, ease: "power3.out", delay: .6 });
       return;
     }
     const tl = gsap.timeline();
-    tl.to(I.key.children, { yPercent: -110 * dir, opacity: 0, duration: .45, stagger: .02, ease: "power2.in" }, 0)
+    tl.to(I.key.querySelectorAll(".w > span"), { yPercent: -110 * dir, opacity: 0, duration: .45, stagger: .02, ease: "power2.in" }, 0)
       .to(parts.slice(1), { y: -16, opacity: 0, duration: .4, stagger: .04, ease: "power2.in" }, 0)
       .add(fill)
-      .add(() => gsap.fromTo(I.key.children, { yPercent: 110 * dir, opacity: 0 }, { yPercent: 0, opacity: 1, duration: .9, stagger: .035, ease: "expo.out" }))
+      .add(() => gsap.fromTo(I.key.querySelectorAll(".w > span"), { yPercent: 110 * dir, opacity: 0 }, { yPercent: 0, opacity: 1, duration: .9, stagger: .035, ease: "expo.out" }))
       .fromTo(parts.slice(1), { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: .8, stagger: .07, ease: "power3.out" }, "<.1")
       .fromTo(I.price, { scale: .8 }, { scale: 1, duration: .9, ease: "back.out(2)" }, "<.1");
   }
@@ -153,6 +160,7 @@ export class Carousel {
       const dt = performance.now() - down.t, dx = e.clientX - down.x;
       const touch = e.pointerType !== "mouse";
       if (touch && Math.abs(dx) > 55 && dt < 420) { const h = this.current(); if (h) h.userData.vel = 0; this.go(dx < 0 ? 1 : -1); }   // быстрый свайп — следующий напиток
+      else if (!touch && !down.onModel && Math.abs(dx) > 70 && dt < 700) this.go(dx < 0 ? 1 : -1);   // мышью: протянуть мимо напитка
       else if (moved < 6 && dt < 400 && down.onModel) this.setZoom(this.zoom.v > .5 ? 0 : 1);     // выбор
       down = null; el.style.cursor = "";
     };

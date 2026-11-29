@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Корица — specialty coffee</title>
+<title>Корица — больше, чем просто кофе</title>
 <meta name="description" content="Кофейня «Корица»: вступительная 3D-сцена с льющимся кофе и 3D-карусель напитков.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Manrope:wght@400;500;600;700&display=swap">
 <style>
 /* Премиальная кофейня: глубокий кофейный фон, кремовая типографика, 3D-сцена на весь экран под текстом. */
 :root{
-  --bg:#140d09; --cream:#f3e7d6; --milk:#fbf6ee; --muted:#b9a690; --line:rgba(243,231,214,.14); --accent:#c0773a; --ink:#140d09;
+  --bg:#0b0705; --cream:#f3e3cc; --milk:#fbf1e2; --muted:#a8927a; --line:rgba(231,185,138,.22); --accent:#c98a4e; --ink:#120b07;
+  --gold:#e2ae78; --gold2:#a8683a; --goldg:linear-gradient(100deg,#f6d3a6 0%,#d9a06a 45%,#b0703f 100%);
   --serif:"Cormorant Garamond",Georgia,serif; --huge:"Anton","Impact",system-ui,sans-serif; --body:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
   --ease:cubic-bezier(.2,.7,.2,1);
 }
@@ -93,7 +94,80 @@ footer{position:relative;z-index:10;text-align:center;color:var(--muted);font-si
 .toast{position:fixed;left:50%;bottom:44px;transform:translate(-50%,20px);opacity:0;z-index:50;background:var(--cream);color:var(--ink);border-radius:999px;padding:12px 20px;font-size:14px;font-weight:600;transition:all .4s var(--ease)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
+/* золотые детали в стиле макета */
+.gold{background:var(--goldg);-webkit-background-clip:text;background-clip:text;color:transparent}
+.spark{display:inline-block;color:var(--gold);font-size:.32em;vertical-align:top;margin-left:.08em;animation:twinkle 3.2s ease-in-out infinite}
+@keyframes twinkle{0%,100%{opacity:.45;transform:scale(.8) rotate(0)}50%{opacity:1;transform:scale(1.15) rotate(45deg)}}
+.brand b{background:var(--goldg);-webkit-background-clip:text;background-clip:text;color:transparent;font-style:normal}
+.cart-btn{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:rgba(11,7,5,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--cream);border-radius:999px;padding:9px 16px;font-size:13px;transition:background .3s,border-color .3s}
+.cart-btn:hover{border-color:var(--gold);background:rgba(226,174,120,.1)}
+.cart-btn svg{width:17px;height:17px}
+.cart-btn .cnt{min-width:20px;height:20px;border-radius:10px;background:var(--goldg);color:var(--ink);font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px;transition:transform .3s var(--ease)}
+.cart-btn .cnt.bump{transform:scale(1.35)}
+.cart-btn .cnt:empty{display:none}
+.pill{pointer-events:auto;display:inline-flex;align-items:center;gap:12px;border:1px solid rgba(231,185,138,.5);background:rgba(11,7,5,.35);color:var(--cream);border-radius:999px;padding:13px 14px 13px 24px;font-size:15px;text-decoration:none;transition:all .35s var(--ease);justify-self:start}
+.pill:hover{border-color:var(--gold);background:rgba(226,174,120,.12);transform:translateY(-2px)}
+.pill .arr{width:30px;height:30px;border-radius:50%;border:1px solid rgba(231,185,138,.5);display:grid;place-items:center;font-size:14px;transition:transform .35s var(--ease)}
+.pill:hover .arr{transform:translateX(3px)}
+.mouse{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--muted)}
+.mouse i{width:20px;height:32px;border:1.5px solid var(--muted);border-radius:11px;position:relative}
+.mouse i::after{content:"";position:absolute;left:50%;top:6px;width:2px;height:6px;margin-left:-1px;border-radius:1px;background:var(--gold);animation:wheel 1.8s ease-in-out infinite}
+@keyframes wheel{0%{opacity:0;transform:translateY(0)}40%{opacity:1}100%{opacity:0;transform:translateY(9px)}}
+.hero h1{font-size:clamp(64px,10vw,150px);line-height:.95}
+.hit{justify-self:start;border:1px solid var(--gold);color:var(--gold);border-radius:999px;padding:3px 12px;font-size:12px;letter-spacing:.04em}
+#d-key{font-family:var(--serif);font-weight:400;font-size:clamp(44px,5.4vw,82px);line-height:1;letter-spacing:0;gap:0 .25em;color:var(--milk)}
+#d-key .w{display:inline-flex;overflow:hidden;padding-bottom:.08em}
+#d-name{font-family:var(--body);font-style:normal;font-size:11px;letter-spacing:.32em;color:var(--gold);margin:0}
+.buy{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.add{pointer-events:auto;display:inline-flex;align-items:center;gap:10px;border:1px solid rgba(231,185,138,.55);background:transparent;color:var(--cream);border-radius:999px;padding:12px 22px;font-size:14px;transition:all .35s var(--ease)}
+.add:hover{background:var(--goldg);color:var(--ink);border-color:transparent;transform:translateY(-2px)}
+.add b{font-size:18px;line-height:1;font-weight:400}
+.feats{display:flex;gap:22px;flex-wrap:wrap;font-size:12px;color:var(--muted);line-height:1.3}
+.feats span{display:flex;align-items:center;gap:9px}
+.feats svg{width:26px;height:26px;color:var(--gold);flex:none}
+.dots{position:absolute;left:50%;bottom:6vh;transform:translateX(-50%);display:flex;gap:6px}
+.dots button{width:22px;height:3px;border:0;border-radius:2px;background:rgba(243,227,204,.22);padding:0;transition:all .4s var(--ease)}
+.dots button.on{width:44px;background:var(--goldg)}
+.controls button:hover{background:var(--goldg);color:var(--ink);border-color:transparent}
+/* корзина */
+.cart{position:fixed;top:0;right:0;bottom:0;z-index:60;width:min(420px,100%);background:rgba(16,10,7,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-left:1px solid var(--line);
+  transform:translateX(105%);transition:transform .6s var(--ease);display:flex;flex-direction:column;padding:26px 24px calc(24px + env(safe-area-inset-bottom,0px))}
+.cart.open{transform:none}
+.cart-shade{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .5s}
+.cart-shade.open{opacity:1;pointer-events:auto}
+.cart h3{font-family:var(--serif);font-weight:400;font-size:32px;margin:0 0 18px;display:flex;justify-content:space-between;align-items:center}
+.cart h3 button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--cream);font-size:20px}
+.cart ul{list-style:none;margin:0;padding:0;flex:1;overflow:auto}
+.cart li{display:grid;grid-template-columns:54px 1fr auto auto;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);animation:itemIn .5s var(--ease)}
+@keyframes itemIn{from{opacity:0;transform:translateX(30px)}}
+.cart .thumb{width:54px;height:54px;border-radius:12px;background:radial-gradient(circle at 50% 40%,var(--c),#1a100a 75%);display:grid;place-items:center}
+.cart .thumb svg{width:28px;height:28px;color:#fbf1e2}
+.cart .nm{font-size:14px}.cart .pr{font-size:14px;color:var(--gold)}
+.qty{display:flex;align-items:center;gap:8px}
+.qty button,.del{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--cream);font-size:16px;line-height:1}
+.qty span{min-width:18px;text-align:center}
+.del{border:0;color:var(--muted)}
+.cart .empty{color:var(--muted);text-align:center;padding:40px 0}
+.total{display:flex;justify-content:space-between;font-size:20px;padding:18px 0}
+.total b{font-family:var(--serif);font-size:30px;font-weight:500}
+.checkout{border:0;border-radius:999px;background:var(--goldg);color:var(--ink);padding:16px;font-size:15px;font-weight:700;box-shadow:0 10px 40px rgba(201,138,78,.3);transition:transform .3s var(--ease)}
+.checkout:hover{transform:translateY(-2px)}
+.checkout:disabled{opacity:.4}
+/* о нас, доставка, контакты */
+.info{position:relative;z-index:10;pointer-events:auto;padding:12vh 0 6vh;background:linear-gradient(transparent,var(--bg) 18%)}
+.info .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.info article{border:1px solid var(--line);border-radius:22px;padding:26px;background:rgba(26,16,10,.6);transition:transform .4s var(--ease),border-color .4s}
+.info article:hover{transform:translateY(-4px);border-color:rgba(231,185,138,.45)}
+.info h2{font-family:var(--serif);font-weight:400;font-size:34px;margin:0 0 10px}
+.info p{margin:0 0 8px;color:var(--muted)}
+.info .big{font-family:var(--serif);font-size:clamp(40px,6vw,76px);text-align:center;margin:0 0 6vh;line-height:1}
+.info .big small{display:block;font-family:var(--body);font-size:15px;color:var(--muted);margin-top:12px}
+
 @media (max-width:820px){
+  .info .grid{grid-template-columns:1fr}
+  .feats{display:none}
+  .dots{bottom:calc(4vh + 16px);left:22px;transform:none}
+  .cart-btn .lbl{display:none}
   nav.links{display:none}
   .skip .long{display:none}.skip .short{display:inline}
   .brand small{display:none}
@@ -124,43 +198,67 @@ footer{position:relative;z-index:10;text-align:center;color:var(--muted);font-si
 <div id="loading">Корица</div>
 
 <header><div class="wrap">
-  <a class="brand" href="#intro"><b>Корица</b><small>specialty coffee</small></a>
-  <nav class="links" aria-label="Разделы"><a href="#intro">Кофейня</a><a href="#menu">Меню</a><a href="#kontakty">Контакты</a></nav>
+  <a class="brand" href="#intro"><b>Корица</b><span class="spark" aria-hidden="true">✦</span></a>
+  <nav class="links" aria-label="Разделы"><a href="#menu">Меню</a><a href="#o-nas">О нас</a><a href="#dostavka">Доставка</a><a href="#kontakty">Контакты</a></nav>
   <button class="skip" id="skip" type="button"><span class="long">Пропустить анимацию</span><span class="short">Пропустить</span> →</button>
+  <button class="cart-btn" id="cartBtn" type="button" aria-label="Корзина"><span class="lbl">Корзина</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.2 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/><circle cx="9.5" cy="19.5" r="1.2"/><circle cx="17" cy="19.5" r="1.2"/></svg>
+    <span class="cnt" id="cartCnt"></span></button>
 </div></header>
 
 <main>
   <section id="intro">
     <div class="hero"><div class="wrap" style="width:100%"><div class="copy">
-      <span class="eyebrow reveal">Обжарочная · Кофейня · С собой</span>
-      <h1 class="reveal">Кофе, который <i>хочется</i> пролить</h1>
-      <p class="reveal">Зерно обжариваем сами, раз в неделю. Остальное — дело чашки и гравитации.</p>
-      <span class="scroll-hint reveal"><i></i>Смотрите, сейчас нальём</span>
+      <h1 class="reveal"><span class="gold">Корица</span><span class="spark" aria-hidden="true">✦</span></h1>
+      <p class="reveal" style="font-family:var(--serif);font-size:clamp(22px,2.4vw,32px);color:var(--cream)">Больше, чем просто кофе</p>
+      <a class="pill reveal" href="#menu" id="toMenu">Перейти к меню <span class="arr">→</span></a>
+      <span class="mouse reveal"><i></i>Листайте вниз</span>
     </div></div></div>
     <div class="wrap" style="position:absolute;inset:0;pointer-events:none">
       <div class="story" style="top:125vh"><span class="n">01</span><h2>Обжарка <i>каждую неделю</i></h2><p>Маленькими партиями, чтобы зерно не успело выдохнуться.</p></div>
       <div class="story" style="top:205vh"><span class="n">02</span><h2>Свои <i>сиропы</i></h2><p>Карамель, ваниль и лаванда со своей кухни. Только сахар, сливки и специи.</p></div>
-      <div class="story" style="top:285vh"><span class="n">03</span><h2>Вкус <i>до капли</i></h2><p>Восемь напитков, в которые мы влюблены. Листайте ниже.</p></div>
+      <div class="story" style="top:285vh"><span class="n">03</span><h2>Вкус <i>до капли</i></h2><p>Десять напитков, в которые мы влюблены. Листайте ниже.</p></div>
     </div>
   </section>
 
   <section id="menu" aria-label="Меню: 3D-карусель напитков">
     <div class="menu-ui">
       <div class="panel" aria-live="polite">
-        <span class="label">Меню · <span id="d-count">01 / 08</span></span>
-        <h2 id="d-key">CAPPUCCINO</h2>
-        <p id="d-name">Капучино</p>
+        <span class="label">Меню · <span id="d-count">01 / 10</span></span>
+        <span class="hit" id="d-hit">Хит</span>
+        <h2 id="d-key">Айс-латте</h2>
+        <p id="d-name">ICED LATTE</p>
         <p id="d-desc"></p>
-        <div id="d-price"></div>
+        <div class="buy"><div id="d-price"></div><button class="add" id="order" type="button">Добавить <b>+</b></button></div>
         <dl id="d-meta"><dt>Состав</dt><dd id="d-comp"></dd><dt>Объём</dt><dd id="d-vol"></dd></dl>
-        <button class="order" id="order" type="button">Заказать</button>
+        <div class="feats" id="d-feats">
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><ellipse cx="12" cy="12" rx="6.5" ry="9" transform="rotate(30 12 12)"/><path d="M8 18c3-3 1-9 8-12"/></svg>100%<br>арабика</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M5 10h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16M8 3c-1 1.5 1 2 0 4M12 3c-1 1.5 1 2 0 4"/></svg>Идеальная<br>температура</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M5 19C5 10 11 5 20 4c0 9-5 15-14 15z"/><path d="M5 19c4-4 7-7 10-11"/></svg>Натуральные<br>ингредиенты</span>
+        </div>
       </div>
       <div class="controls"><button id="prev" type="button" aria-label="Предыдущий напиток">←</button><button id="next" type="button" aria-label="Следующий напиток">→</button></div>
-      <div class="hint">Крутите напиток мышкой или пальцем · нажмите, чтобы рассмотреть ближе</div>
+      <div class="dots" id="dots" aria-label="Напитки"></div>
+      <div class="hint">Крутите напиток мышкой или пальцем · свайп или стрелки — следующий</div>
     </div>
   </section>
-  <footer id="kontakty">Кофейня «Корица» · каждый день 8:00–22:00 · пример работы, компания вымышленная</footer>
+  <section class="info"><div class="wrap">
+    <p class="big"><span class="gold">Корица</span><span class="spark" aria-hidden="true">✦</span><small>Атмосфера в каждой чашке</small></p>
+    <div class="grid">
+      <article id="o-nas"><h2>О нас</h2><p>Небольшая кофейня с собственной обжаркой. Зерно жарим маленькими партиями каждую неделю.</p><p>Сиропы варим сами: карамель, ваниль, корица.</p></article>
+      <article id="dostavka"><h2>Доставка</h2><p>Привезём горячим за 30–40 минут в пределах района.</p><p>Заказ от 600 ₽, курьер бесплатно от 1 500 ₽.</p></article>
+      <article id="kontakty"><h2>Контакты</h2><p>Каждый день 8:00–22:00</p><p>Адрес и телефон появятся здесь, когда сайт подключат к настоящей кофейне.</p></article>
+    </div>
+  </div></section>
+  <footer>Кофейня «Корица» · пример работы, компания вымышленная</footer>
 </main>
+<div class="cart-shade" id="cartShade"></div>
+<aside class="cart" id="cart" aria-label="Корзина" aria-hidden="true">
+  <h3>Корзина <button type="button" id="cartClose" aria-label="Закрыть">×</button></h3>
+  <ul id="cartList"></ul>
+  <div class="total"><span>Итого:</span><b id="cartTotal">0 ₽</b></div>
+  <button class="checkout" id="checkout" type="button">Оформить заказ →</button>
+</aside>
 <div class="toast" id="toast" role="status"></div>
 <script type="module" src="./js/main.js"></script>
 </body>

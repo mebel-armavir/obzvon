@@ -4,10 +4,10 @@
  */
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { Stream, Drops, Pool, CupLiquid } from "./fluid.js";
 import { Carousel } from "./carousel.js";
 import { DRINKS } from "./drinks.js";
+import { Props } from "./props.js";
 
 const gsap = window.gsap, ScrollTrigger = window.ScrollTrigger;
 gsap.registerPlugin(ScrollTrigger, window.ScrollToPlugin);
@@ -31,42 +31,71 @@ R.localClippingEnabled = true;
 R.shadowMap.enabled = Q.shadows; R.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-const BG = new THREE.Color("#140d09");
+const BG = new THREE.Color("#0b0705");
 scene.background = BG; scene.fog = new THREE.Fog(BG, 7, 17);
-scene.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(R), .04).texture;
-scene.environmentIntensity = .85;
+// окружение для отражений: тёмная комната с золотыми световыми панелями (как студия в Blender, blender/bake_lit.py --dark)
+function goldEnv() {
+  const s = new THREE.Scene();
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.MeshBasicMaterial({ color: 0x0d0805, side: THREE.BackSide })));
+  const panel = (w, h, pos, col, k) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(...pos); m.lookAt(0, 0, 0); s.add(m);
+  };
+  panel(2.4, 4, [-4, 3.5, 3], 0xffd29a, 6);     // ключевой, тёплый
+  panel(1.4, 3.4, [3.5, 2.5, -3.5], 0xffa955, 7); // контровой, золотой
+  panel(1.2, 2.6, [-3.4, 1.8, -3], 0xffb46a, 3);
+  panel(4, 1.2, [0, 5, 0], 0xffe2bd, 1.6);
+  return new THREE.PMREMGenerator(R).fromScene(s, .02).texture;
+}
+scene.environment = goldEnv();
+scene.environmentIntensity = 1;
 
 const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, .05, 60);
 
 // свет: тёплый ключ сверху-слева (тени), контровой сзади, мягкое заполнение
-const hemi = new THREE.HemisphereLight(0xfff1e0, 0x2a1a10, .22); scene.add(hemi);
-const key = new THREE.SpotLight(0xffe7cc, 220, 30, .55, .6, 1.6); key.position.set(-3.5, 9, 5); key.target.position.set(.6, 0, 0);
+const hemi = new THREE.HemisphereLight(0xffe2c0, 0x1a0f08, .12); scene.add(hemi);
+const key = new THREE.SpotLight(0xffd8a8, 240, 30, .55, .6, 1.6); key.position.set(-3.5, 9, 5); key.target.position.set(.6, 0, 0);
 key.castShadow = Q.shadows; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.radius = 6;
 scene.add(key, key.target);
 const cupLight = new THREE.DirectionalLight(0xfff0de, 2.2); cupLight.position.set(-2, 8, 6); cupLight.target.position.set(1.55, 5.4, 0); scene.add(cupLight, cupLight.target);
-const rim = new THREE.DirectionalLight(0xffc68a, 1.4); rim.position.set(4, 6, -6); scene.add(rim);
+const rim = new THREE.DirectionalLight(0xffa955, 3.2); rim.position.set(4, 6, -6); scene.add(rim);
+const rim2 = new THREE.DirectionalLight(0xffb873, 1.6); rim2.position.set(-5, 3, -5); scene.add(rim2);
 const accentLight = new THREE.PointLight(0xc0773a, 6, 8, 2); accentLight.position.set(.6, 1.6, 1.6); scene.add(accentLight);
 
-// сцена-«стол»: тёплый кремовый пол, уходящий в темноту
-const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 96), new THREE.MeshStandardMaterial({ color: 0x8c7360, roughness: .62 }));
+// сцена-«стол»: тёмная полированная поверхность, уходящая в темноту (в ней отражается золотой свет)
+const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 96), new THREE.MeshPhysicalMaterial({ color: 0x1c110a, roughness: .34, clearcoat: .6, clearcoatRoughness: .3 }));
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 
 /* ---------------- модели ---------------- */
-const loader = new GLTFLoader(), cache = new Map();
-function webGlass(root) {                // стекло и лёд из Blender (transmission) → лёгкий прозрачный материал для браузера
+const loader = new GLTFLoader(), cache = new Map(), texLoader = new THREE.TextureLoader();
+const glassMat = (ice = false) => new THREE.MeshPhysicalMaterial({ color: ice ? 0xf4f9ff : 0xffffff, metalness: 0, roughness: ice ? .06 : .02,
+  transmission: 1, thickness: ice ? .012 : .005, ior: ice ? 1.31 : 1.5, specularIntensity: 1, envMapIntensity: 1.2,
+  attenuationColor: new THREE.Color(1, .96, .9), attenuationDistance: .3 });
+// Запечённые модели: свет, тени и цветокоррекция Blender уже в текстуре (emissive, без повторной цветокоррекции),
+// живые только блики (specular) и стекло/лёд с преломлением.
+function prepare(root, shadowUrl) {
   root.traverse(o => {
     if (!o.isMesh) return;
-    const m = o.material;
-    if (m && m.transmission > 0) {
-      const ice = /ice/i.test(o.name);
-      o.material = new THREE.MeshPhysicalMaterial({ color: ice ? 0xf2f8ff : 0xffffff, roughness: ice ? .08 : .02, clearcoat: 1, clearcoatRoughness: .03,
-        transparent: true, opacity: ice ? .45 : .16, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: ice ? 1.6 : 2.6 });
-      o.renderOrder = 2; o.castShadow = false;
-    } else if (m) { m.envMapIntensity = 1; }
+    const m = o.material, ud = o.userData;
+    if (ud.baked) {
+      const inside = /liquid/.test(o.name), cream = /cream|foam|crema/.test(o.name);
+      o.material = new THREE.MeshPhysicalMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: m.map, emissiveIntensity: 1 / (ud.bake_gain || 1),
+        roughness: cream ? .45 : .22, specularIntensity: inside ? 0 : cream ? .3 : .55, clearcoat: inside || cream ? 0 : .6, clearcoatRoughness: .12,
+        envMapIntensity: .9, toneMapped: false });
+    } else if (m && m.transmission > 0) {
+      o.material = glassMat(/ice/i.test(o.name)); o.castShadow = false;
+    }
   });
+  if (shadowUrl) {
+    const t = texLoader.load(shadowUrl); t.colorSpace = THREE.SRGBColorSpace;
+    const box = new THREE.Box3().setFromObject(root);
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(.36, .36), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: .85, depthWrite: false, toneMapped: false }));
+    sh.rotation.x = -Math.PI / 2; sh.position.y = box.min.y + .0004; sh.userData.shadow = true; sh.renderOrder = -1;
+    root.add(sh);
+  }
 }
-function loadModel(url) {
-  if (!cache.has(url)) cache.set(url, new Promise((res, rej) => loader.load(url, g => { webGlass(g.scene); res(g.scene); }, undefined, rej)));
+function loadModel(url, shadowUrl) {
+  if (!cache.has(url)) cache.set(url, new Promise((res, rej) => loader.load(url, g => { prepare(g.scene, shadowUrl); res(g.scene); }, undefined, rej)));
   return cache.get(url).then(m => m.clone(true));
 }
 
@@ -121,10 +150,15 @@ function startIntro() {
     .to(tilt, { v: 1.62, duration: 1.2 }, 4.4)
     .to(cup.position, { x: CUP_POS.x + 2.4, y: CUP_POS.y + 1.6, duration: 1.4, ease: "power2.in" }, 4.7)
     .add(finishIntro, 5.4);
+  const pause = new URLSearchParams(location.search).get("pause");   // для проверки: ?pause=2.6 — остановить заставку на 2,6 с
+  if (pause) tl.seek(+pause).pause();
 }
 function finishIntro() {
   if (introDone) return; introDone = true;
-  carousel.start(pool && pool.active ? pool.center : new THREE.Vector3(.7, 0, 0));
+  const c0 = pool && pool.active ? pool.center : new THREE.Vector3(.7, 0, 0);
+  carousel.start(c0);
+  menuProps.scatter(new THREE.Vector3(c0.x, 1.05, -.6), 2.6, .8, 1.2, .2, [{ p: new THREE.Vector3(c0.x, .7, 0), r: 1.1 }]); menuProps.group.visible = true;
+  menuProps.group.scale.setScalar(.001); gsap.to(menuProps.group.scale, { x: 1, y: 1, z: 1, duration: 1.6, delay: .4, ease: "expo.out" });
   gsap.to(".menu-ui", { opacity: 1, duration: 1, delay: .3 });
   $("#skip").classList.add("hide");
 }
@@ -138,11 +172,52 @@ $("#skip").onclick = () => {          // пропустить: мгновенн�
 };
 
 /* ---------------- карусель ---------------- */
-const info = { key: $("#d-key"), name: $("#d-name"), desc: $("#d-desc"), price: $("#d-price"), meta: $("#d-meta"), comp: $("#d-comp"), vol: $("#d-vol"), count: $("#d-count") };
+const dotsEl = $("#dots");
+DRINKS.forEach((d, i) => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-label", d.name);
+  b.onclick = () => { const n = DRINKS.length, k = ((i - carousel.index) % n + n) % n; if (k) carousel.go(k <= n / 2 ? 1 : -1); }; dotsEl.appendChild(b); });
+const info = { key: $("#d-key"), name: $("#d-name"), desc: $("#d-desc"), price: $("#d-price"), meta: $("#d-meta"), comp: $("#d-comp"), vol: $("#d-vol"), count: $("#d-count"),
+  hit: $("#d-hit"), dots: dotsEl, feats: $("#d-feats") };
 const carousel = new Carousel({ scene, camera, loadModel, drinks: DRINKS, el: menuEl, info,
   onTheme: d => { const c = new THREE.Color(d.accent); gsap.to(accentLight.color, { r: c.r, g: c.g, b: c.b, duration: 1 }); document.documentElement.style.setProperty("--accent", d.accent); } });
 $("#next").onclick = () => carousel.go(1); $("#prev").onclick = () => carousel.go(-1);
-$("#order").onclick = () => { const d = DRINKS[carousel.index]; toast(`${d.name} добавлен в заказ · ${d.price} ₽`); };
+/* ---------------- корзина ---------------- */
+const cart = new Map();   // id → количество
+const cupSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 9h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/></svg>`;
+function renderCart() {
+  const list = $("#cartList"); let sum = 0, cnt = 0;
+  list.innerHTML = "";
+  cart.forEach((q, id) => {
+    const d = DRINKS.find(x => x.id === id); sum += d.price * q; cnt += q;
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="thumb" style="--c:${d.accent}">${cupSvg}</span><span><span class="nm">${d.name}</span><br><span class="pr">${d.price} ₽</span></span>
+      <span class="qty"><button type="button" data-a="-" aria-label="Меньше">−</button><span>${q}</span><button type="button" data-a="+" aria-label="Больше">+</button></span>
+      <button type="button" class="del" data-a="x" aria-label="Удалить">🗑</button>`;
+    li.onclick = e => { const a = e.target.closest("button")?.dataset.a; if (!a) return;
+      const v = a === "+" ? q + 1 : a === "-" ? q - 1 : 0; v > 0 ? cart.set(id, v) : cart.delete(id); renderCart(); };
+    list.appendChild(li);
+  });
+  if (!cart.size) list.innerHTML = `<li class="empty" style="display:block">Корзина пуста. Выберите напиток в меню.</li>`;
+  $("#cartTotal").textContent = `${sum.toLocaleString("ru-RU")} ₽`;
+  const c = $("#cartCnt"); c.textContent = cnt || ""; c.classList.add("bump"); setTimeout(() => c.classList.remove("bump"), 300);
+  $("#checkout").disabled = !cart.size;
+}
+function openCart(v) { $("#cart").classList.toggle("open", v); $("#cartShade").classList.toggle("open", v); $("#cart").setAttribute("aria-hidden", String(!v)); }
+$("#cartBtn").onclick = () => openCart(true); $("#cartClose").onclick = () => openCart(false); $("#cartShade").onclick = () => openCart(false);
+addEventListener("keydown", e => { if (e.key === "Escape") openCart(false); });
+$("#checkout").onclick = () => { cart.clear(); renderCart(); openCart(false); toast("Это демо: заказ не отправляется. Спасибо!"); };
+$("#order").onclick = () => {
+  const d = DRINKS[carousel.index]; cart.set(d.id, (cart.get(d.id) || 0) + 1); renderCart();
+  toast(`${d.name} в корзине · ${d.price} ₽`);
+  const h = carousel.current(); if (h && h.userData.spin) gsap.fromTo(h.userData.spin.scale, { x: 1.12, y: 1.12, z: 1.12 }, { x: 1, y: 1, z: 1, duration: .8, ease: "elastic.out(1,.5)" });
+};
+renderCart();
+$("#toMenu").onclick = e => { e.preventDefault(); if (!introDone) $("#skip").click(); else gsap.to(window, { scrollTo: menuEl.offsetTop, duration: 1.2, ease: "power2.inOut" }); };
+
+/* ---------------- 3D-зёрна и корица ---------------- */
+const introProps = new Props(scene, { beans: LOW ? 8 : 14, sticks: 2 });
+introProps.scatter(CUP_POS.clone().add(new THREE.Vector3(.5, -.5, -.6)), 2.3, 1.7, 1.2, .3, [{ p: CUP_POS, r: 1.35 }]);
+const menuProps = new Props(scene, { beans: LOW ? 5 : 9, sticks: 2 });
+menuProps.group.visible = false;
 function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 1800); }
 
 /* ---------------- кадр ---------------- */
@@ -172,6 +247,7 @@ function frame() {
     stream.build(simT); pool.update(simT, realDt, 0);   // сетки строим один раз за кадр
   }
   carousel.update(dt, t);
+  introProps.update(dt, t); if (menuProps.group.visible) menuProps.update(dt, t);
   R.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -210,12 +286,13 @@ addEventListener("resize", () => { R.setSize(innerWidth, innerHeight); camera.as
 history.scrollRestoration = "manual"; scrollTo(0, 0);
 buildFluid();
 loadModel("../../3d/glb/hero_cup.glb").then(m => {
-  m.scale.setScalar(CUP_S); m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  m.scale.setScalar(CUP_S);
+  m.traverse(o => { if (o.isMesh) { o.material = glassMat(); o.castShadow = false; } });   // прозрачная стеклянная чашка, кофе виден сквозь стенки
   cup.add(m); cupModel = m;            // жидкость считается в единицах модели Blender (метры), мир — через matrixWorld
   $("#loading").classList.add("hide");
   if (reduce) { $("#skip").click(); return; }
   startIntro();
 }).catch(() => { $("#loading").textContent = "Не удалось загрузить 3D. Обновите страницу."; });
 // модели меню начинаем грузить сразу, пока идёт вступление
-DRINKS.slice(0, 3).forEach(d => loadModel(d.model));
+DRINKS.slice(0, 3).forEach(d => loadModel(d.model, d.shadow));
 requestAnimationFrame(frame);

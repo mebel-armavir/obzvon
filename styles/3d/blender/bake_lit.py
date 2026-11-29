@@ -1,7 +1,9 @@
 """Запекание света из Blender в модель напитка для сайта (качество «почти как рендер»).
 
-Запуск: python bake_lit.py <drinks.blend> <out_dir> <коллекция> [samples]
-Пример: python bake_lit.py drinks.blend ../glb 3_latte_ribbed 96
+Запуск: python bake_lit.py <файл.blend> <out_dir> <коллекция> [samples] [--dark]
+Пример: python bake_lit.py drinks.blend ../glb_lit 3_latte_ribbed 32
+        python bake_lit.py menu_models.blend ../glb_dark cappuccino 32 --dark
+--dark: тёмная студия с золотистым светом (для сайта «Корица»), вместо света из файла.
 
 Что делает:
 - считает в Cycles освещение (свет, тени, отражённый свет, подповерхностное рассеивание) напитка, пенки, сливок
@@ -17,22 +19,57 @@ import bpy  # noqa: I001
 import numpy as np
 
 src, out, name = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-samples = int(sys.argv[4]) if len(sys.argv) > 4 else 96
+args = [a for a in sys.argv[4:] if not a.startswith("--")]
+samples = int(args[0]) if args else 96
+DARK = "--dark" in sys.argv
 out.mkdir(parents=True, exist_ok=True)
 bpy.ops.wm.open_mainfile(filepath=str(src))
 scene = bpy.context.scene
+for im in bpy.data.images:   # проверка: все картинки материалов на месте (иначе Blender красит их розовым)
+    if im.source == "FILE":
+        im.reload()
+        if not im.has_data and im.size[0] == 0:
+            print("НЕТ КАРТИНКИ:", im.filepath, flush=True)
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
 scene.cycles.samples = samples
 scene.render.bake.margin = 12
 
 coll = bpy.data.collections[name]
-stage = bpy.data.collections.get(name + "_stage")
-for c in bpy.data.collections:
-    if c.name[:2] in ("1_", "2_", "3_", "4_"):
-        vis = c in (coll, stage)
-        c.hide_render = not vis
-        c.hide_viewport = not vis
+stage = None if DARK else bpy.data.collections.get(name + "_stage")
+for c in bpy.data.collections:   # видно только нужную модель (и её фон в светлом режиме)
+    vis = c in (coll, stage) or coll.name in [x.name for x in c.children_recursive]
+    c.hide_render = not vis
+    c.hide_viewport = not vis
+for ob in scene.collection.objects:
+    if ob.type == "MESH":
+        ob.hide_render = True
+
+from mathutils import Vector
+BOX = [ob.matrix_world @ Vector(c) for ob in coll.objects if ob.type == "MESH" for c in ob.bound_box]
+ZMIN = min(v.z for v in BOX)
+
+if DARK:   # тёмная студия: почти чёрный фон, тёплый золотой ключевой и контровой свет, тёмный пол
+    for ob in [o for o in bpy.data.objects if o.type == "LIGHT"]:
+        bpy.data.objects.remove(ob)
+    w = bpy.data.worlds.new("Dark"); scene.world = w; w.use_nodes = True
+    bg = w.node_tree.nodes["Background"]; bg.inputs["Color"].default_value = (.03, .018, .01, 1); bg.inputs["Strength"].default_value = 1
+    box = BOX
+    h = max(v.z for v in box); aim = Vector((0, 0, h * .45)); k = max(h / .1, .6)
+    for nm, loc, sz, en, col in [("key", (-.5, -.45, .5), (.45, .7), 70, (1, .8, .55)), ("rim", (.35, .45, .32), (.25, .55), 85, (1, .68, .36)),
+                                 ("rim2", (-.4, .4, .25), (.2, .45), 30, (1, .72, .42)), ("fill", (.6, -.5, .15), (.6, .6), 7, (1, .9, .8))]:
+        L = bpy.data.lights.new(nm, "AREA"); L.shape = "RECTANGLE"; L.size, L.size_y = sz[0] * k, sz[1] * k
+        L.energy = en * k * k * .3; L.color = col
+        o = bpy.data.objects.new(nm, L); scene.collection.objects.link(o); o.location = Vector(loc) * k
+        o.rotation_euler = (aim - o.location).to_track_quat("-Z", "Y").to_euler()
+    fl = bpy.data.meshes.new("dark_floor"); fl.from_pydata([(-3, -3, 0), (3, -3, 0), (3, 3, 0), (-3, 3, 0)], [], [(0, 1, 2, 3)])
+    fo = bpy.data.objects.new("dark_floor", fl); scene.collection.objects.link(fo)
+    fm = bpy.data.materials.new("dark_floor"); fm.use_nodes = True
+    fm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (.035, .022, .014, 1)
+    fm.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = .4
+    fl.materials.append(fm)
+    fo.location.z = ZMIN
+    scene.view_settings.view_transform = "AgX"; scene.view_settings.look = "AgX - Punchy"; scene.view_settings.exposure = -.2
 
 
 def is_glass(ob):
@@ -134,7 +171,7 @@ for ob, lit, size, gain in baked:
 
 # --- 2. тень под стаканом: белая плоскость, свет со стаканом / свет без стакана
 S = 512
-bpy.ops.mesh.primitive_plane_add(size=.36, location=(0, 0, .0004))
+bpy.ops.mesh.primitive_plane_add(size=.36, location=(0, 0, ZMIN + .0004))
 pl = bpy.context.active_object; pl.name = name + "_shadow"
 pm = bpy.data.materials.new("shadow_white"); pm.use_nodes = True
 pm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (.8, .8, .8, 1)
