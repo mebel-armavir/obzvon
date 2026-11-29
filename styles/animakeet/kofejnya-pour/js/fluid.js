@@ -213,11 +213,17 @@ export class Pool {
     const target = Math.sqrt(this.volume / (Math.PI * .03));
     this.R += (target - this.R) * Math.min(1, dt * 2.2);                // растекается с задержкой
   }
-  update(t, dt, floorY) {          // геометрия (раз в кадр)
+  update(t, dt, floorY) {          // геометрия (раз в кадр, пока лужа «живая»)
     if (!this.active) return;
+    this.mat.normalMap && (this.mat.normalMap.offset.x += dt * .01);   // блики медленно плывут даже у застывшей лужи (дёшево)
+    this.waves = this.waves.filter(w => t - w.t0 < 4);
+    // после вступления лужа застывает: если нет волн и она не растекается — сетку не пересчитываем
+    const target = Math.sqrt(this.volume / (Math.PI * .03));
+    if (this.live === false) this.grow(dt);
+    if (this.live === false && !this.waves.length && Math.abs(target - this.R) < 1e-4 && this.built) return;
+    this.built = true;
     const pos = this.geo.attributes.position.array, col = this.geo.attributes.color.array;
     const H = .028, cx = this.center.x, cz = this.center.z;
-    this.waves = this.waves.filter(w => t - w.t0 < 4);
     const writeV = (k, x, z, rn) => {
       // толщина: скруглённый мениск у края
       const e = Math.min(1, Math.max(0, (1 - rn) / .16)), base = H * e * e * (3 - 2 * e);
@@ -246,7 +252,6 @@ export class Pool {
     }
     this.geo.attributes.position.needsUpdate = true; this.geo.attributes.color.needsUpdate = true;
     this.geo.computeVertexNormals();
-    this.mat.normalMap && (this.mat.normalMap.offset.x += dt * .01);
   }
 }
 

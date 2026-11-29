@@ -6,12 +6,12 @@
 import * as THREE from "three";
 
 const gsap = window.gsap;
-const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), box = new THREE.Box3();
 
 export class Carousel {
-  constructor({ scene, camera, loadModel, drinks, el, info, onTheme }) {
-    Object.assign(this, { scene, camera, loadModel, drinks, el, info, onTheme });
-    this.index = 0; this.items = drinks.map(() => null); this.busy = false; this.enabled = false;
+  constructor({ scene, camera, loadModel, drinks, el, info, onTheme, onTransition, onSettled, gpu, keep = 2 }) {
+    Object.assign(this, { scene, camera, loadModel, drinks, el, info, onTheme, onTransition, onSettled, gpu, keep });
+    this.index = 0; this.items = drinks.map(() => null); this.pending = {}; this.busy = false; this.enabled = false;
     this.center = new THREE.Vector3(0.7, 0, 0);
     this.zoom = { v: 0 };            // 0 — обычный вид, 1 — напиток выбран (камера ближе)
     this.hover = 0;
@@ -28,9 +28,13 @@ export class Carousel {
   }
   async ensure(i) {
     i = (i + this.drinks.length) % this.drinks.length;
-    if (this.items[i]) return this.items[i];
+    if (this.items[i]) return this.pending[i] || this.items[i];
     const holder = new THREE.Group(); holder.visible = false; this.scene.add(holder);
     this.items[i] = holder;
+    const done = this.pending[i] = this.build(i, holder).then(h => { delete this.pending[i]; return h; });
+    return done;
+  }
+  async build(i, holder) {
     let model;
     try { model = await this.loadModel(this.drinks[i].model, this.drinks[i].shadow); }
     catch (e) { console.warn("Модель не загрузилась:", this.drinks[i].model); model = new THREE.Group(); const m = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, .1)); m.visible = false; model.add(m); }
@@ -44,7 +48,9 @@ export class Carousel {
     model.position.set(-ctr.x * k, -box.min.y * k + .03, -ctr.z * k);
     const spin = new THREE.Group(); spin.add(model); holder.add(spin);
     holder.userData = { spin, model, baseRot: 0, userRot: 0, userTilt: 0, vel: 0, hover: 0 };
-    holder.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    // тени запечены в текстуры и <id>_shadow.png: живые тени от 100-150 тыс. треугольников не нужны
+    holder.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+    holder.userData.loaded = true;
     return holder;
   }
   place(h, k, extraRot = 0) {
@@ -56,7 +62,9 @@ export class Carousel {
     if (center) this.center.copy(center).setY(0);
     const n = this.drinks.length, i = this.index;
     const [c, r, l] = await Promise.all([this.ensure(i), this.ensure(i + 1), this.ensure(i - 1)]);
+    [c, r, l].forEach(h => this.gpu && this.gpu.warm(h.userData.model));
     this.place(c, 0); this.place(r, 1); this.place(l, -1);
+    this.onTransition && this.onTransition(this.drinks[i], { duration: 2, delay: .15 });
     // кинематографичное появление: модели «вырастают» из лужи
     [l, c, r].forEach((h, j) => {
       h.visible = true; const s = h.scale.x;
@@ -66,15 +74,38 @@ export class Carousel {
     });
     this.writeInfo(i, true);
     this.enabled = true;
-    for (let k = 2; k < n; k++) this.ensure(i + k);   // догружаем остальные в фоне
+    // остальные модели догружаем в фоне по одной, с паузами — чтобы разбор файлов не дёргал анимацию
+    const order = []; for (let k = 2; k <= n / 2; k++) order.push(i + k, i - k);
+    const next = () => { if (!order.length) return; const j = order.shift();
+      Promise.resolve(this.ensure(j)).then(() => setTimeout(() => (window.requestIdleCallback || setTimeout)(next), 250)); };
+    setTimeout(next, 1800);
+    setTimeout(() => this.settle(), 2500);
+  }
+  ring(a, b) { const n = this.drinks.length, d = Math.abs(a - b) % n; return Math.min(d, n - d); }
+  // видеопамять: текстуры держим только у напитков рядом с текущим, ближайших подгружаем заранее
+  settle() {
+    if (!this.gpu) return;
+    this.items.forEach((h, j) => {
+      if (!h || !h.userData.loaded) return;
+      const d = this.ring(j, this.index);
+      if (d <= this.keep) this.gpu.warm(h.userData.model); else if (!h.visible) this.gpu.release(h.userData.model);
+    });
+    this.onSettled && this.onSettled(this.index);
   }
   go(dir) {
-    if (this.busy || !this.enabled) return;
+    if (!this.enabled) return;
+    if (this.busy) { this.queued = dir; return; }          // нажали во время перехода — выполним сразу после него
     this.busy = true;
     const n = this.drinks.length, i = this.index, ni = (i + dir + n) % n;
     Promise.all([this.ensure(i - dir), this.ensure(i), this.ensure(ni), this.ensure(ni + dir)]).then(([far, cur, nxt, incoming]) => {
       if (this.zoom.v > 0) this.setZoom(0);
-      const tl = gsap.timeline({ defaults: { ease: "power3.inOut" }, onComplete: () => { this.busy = false; } });
+      [nxt, incoming].forEach(h => this.gpu && this.gpu.warm(h.userData.model));   // обычно уже загружены заранее
+      // палитра фона начинает перетекать вместе с вылетом новой модели и заканчивается, когда она встаёт в центр
+      this.onTransition && this.onTransition(this.drinks[ni], { duration: 1.5, delay: .2 });
+      const tl = gsap.timeline({ defaults: { ease: "power3.inOut" }, onComplete: () => {
+        this.busy = false;
+        if (this.queued) { const q = this.queued; this.queued = 0; this.go(q); } else setTimeout(() => this.settle(), 60);
+      } });
       const out = this.slot(-dir * 2), side = this.slot(-dir), mid = this.slot(0), ns = this.slot(dir), from = this.slot(dir * 2);
       // 1. текущая модель вращается и улетает в сторону
       tl.to(cur.userData.spin.rotation, { y: cur.userData.spin.rotation.y - dir * 3.4, duration: 1.15, ease: "power2.in" }, 0)
@@ -133,7 +164,9 @@ export class Carousel {
   pick(x, y) {
     const h = this.current(); if (!h || !h.visible) return false;
     ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, this.camera);
-    return ray.intersectObject(h, true).length > 0;
+    // попадание по габаритам модели, а не по 150 тыс. треугольников на каждое движение мыши
+    box.makeEmpty(); h.traverse(o => { if (o.isMesh && !o.userData.shadow) { o.geometry.boundingBox || o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
+    return ray.ray.intersectsBox(box);
   }
   bindInput() {
     const el = this.el; let down = null, moved = 0, lastX = 0, lastT = 0;
@@ -145,7 +178,11 @@ export class Carousel {
     el.addEventListener("pointermove", e => {
       if (!this.enabled) return;
       const h = this.current();
-      if (!down) { this.hover = this.pick(e.clientX, e.clientY) ? 1 : 0; el.style.cursor = this.hover ? "grab" : ""; return; }
+      if (!down) {                                    // наведение проверяем не чаще раза в кадр
+        if (this.hoverQ) return; this.hoverQ = requestAnimationFrame(() => { this.hoverQ = 0;
+          this.hover = this.pick(e.clientX, e.clientY) ? 1 : 0; el.style.cursor = this.hover ? "grab" : ""; });
+        return;
+      }
       const dx = e.clientX - lastX, now = performance.now();
       moved += Math.abs(dx) + Math.abs(e.movementY || 0);
       if (h) {                                       // вращение на 360° и наклон для других ракурсов

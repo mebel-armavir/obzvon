@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:,">
 <title>Корица — больше, чем просто кофе</title>
 <meta name="description" content="Кофейня «Корица»: вступительная 3D-сцена с льющимся кофе и 3D-карусель напитков.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,7 +12,7 @@
 <style>
 /* Премиальная кофейня: глубокий кофейный фон, кремовая типографика, 3D-сцена на весь экран под текстом. */
 :root{
-  --bg:#0b0705; --cream:#f3e3cc; --milk:#fbf1e2; --muted:#a8927a; --line:rgba(231,185,138,.22); --accent:#c98a4e; --ink:#120b07;
+  --bg:#0b0705; --shade:20,13,9; --glow:44,23,11; --cream:#f3e3cc; --milk:#fbf1e2; --muted:#a8927a; --line:rgba(231,185,138,.22); --accent:#c98a4e; --ink:#120b07;
   --gold:#e2ae78; --gold2:#a8683a; --goldg:linear-gradient(100deg,#f6d3a6 0%,#d9a06a 45%,#b0703f 100%);
   --serif:"Cormorant Garamond",Georgia,serif; --huge:"Anton","Impact",system-ui,sans-serif; --body:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
   --ease:cubic-bezier(.2,.7,.2,1);
@@ -23,7 +24,7 @@ body{margin:0;color:var(--cream);font:16px/1.6 var(--body);overflow-x:hidden;bac
 a{color:inherit}
 button{font:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-#scene{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+#scene{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;display:block;z-index:0;touch-action:pan-y}
 #veil{position:fixed;inset:0;background:var(--bg);z-index:40;pointer-events:none}
 .wrap{max-width:1240px;margin:0 auto;padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px,env(safe-area-inset-right,0px))}
 
@@ -67,7 +68,7 @@ main a,main button{pointer-events:auto}
 .menu-ui{position:absolute;inset:0;opacity:0;pointer-events:none}
 .menu-ui > *{pointer-events:auto}
 .menu-ui::before{content:"";position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(90deg,rgba(20,13,9,.92) 0%,rgba(20,13,9,.75) 30%,rgba(20,13,9,0) 58%),linear-gradient(0deg,rgba(20,13,9,.55),transparent 30%)}
+  background:linear-gradient(90deg,rgba(var(--shade),.92) 0%,rgba(var(--shade),.75) 30%,rgba(var(--shade),0) 58%),linear-gradient(0deg,rgba(var(--shade),.55),transparent 30%)}
 .panel{position:absolute;left:max(22px,calc((100vw - 1240px)/2 + 22px));top:50%;transform:translateY(-46%);max-width:min(430px,38vw);display:grid;gap:16px;pointer-events:none}
 .panel .label{font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:var(--muted)}
 #d-key{font-family:var(--huge);font-size:clamp(46px,6.4vw,104px);line-height:.88;letter-spacing:.01em;margin:0;display:flex;flex-wrap:wrap;overflow:hidden;color:var(--milk)}
@@ -177,7 +178,7 @@ footer{position:relative;z-index:10;text-align:center;color:var(--muted);font-si
   .hero .copy{padding-top:110px;max-width:92%}
   .hero h1{font-size:clamp(42px,11vw,64px)}
   .panel{top:auto;bottom:calc(4vh + 70px);transform:none;max-width:none;right:22px;gap:8px}
-  .menu-ui::before{background:linear-gradient(0deg,rgba(20,13,9,.94) 0%,rgba(20,13,9,.8) 38%,rgba(20,13,9,0) 62%)}
+  .menu-ui::before{background:linear-gradient(0deg,rgba(var(--shade),.94) 0%,rgba(var(--shade),.8) 38%,rgba(var(--shade),0) 62%)}
   #d-key{font-size:clamp(40px,12vw,64px)}
   #d-desc{font-size:14px}
   #d-price{font-size:46px}

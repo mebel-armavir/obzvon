@@ -8,6 +8,8 @@ import { Stream, Drops, Pool, CupLiquid } from "./fluid.js";
 import { Carousel } from "./carousel.js";
 import { DRINKS } from "./drinks.js";
 import { Props } from "./props.js";
+import { Stage } from "./stage.js";
+import { PALETTES } from "./palettes.js";
 
 const gsap = window.gsap, ScrollTrigger = window.ScrollTrigger;
 gsap.registerPlugin(ScrollTrigger, window.ScrollToPlugin);
@@ -15,47 +17,46 @@ gsap.ticker.lagSmoothing(0);          // сценарий вступления �
 const $ = s => document.querySelector(s);
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* ---------------- уровень качества ---------------- */
+/* ---------------- уровень качества ----------------
+ * Раньше телефоны считались «слабыми» по числу ядер (Safari на iPhone всегда сообщает мало ядер),
+ * и сайт рисовал 3D в разрешении 1.25 вместо 3 и БЕЗ сглаживания — отсюда «лесенки» по краям.
+ * Теперь сглаживание (MSAA) включено всегда, а чёткость подстраивается по реальной частоте кадров
+ * (адаптивное разрешение): быстрое устройство получает максимум, медленное — плавно снижает, но не ниже порога. */
+const params = new URLSearchParams(location.search);
 const mobile = matchMedia("(pointer: coarse)").matches;
-const weak = (navigator.hardwareConcurrency || 4) <= 4 || (navigator.deviceMemory || 8) <= 4;
-const LOW = mobile && weak || new URLSearchParams(location.search).has("lite");
-const Q = LOW ? { dpr: 1.25, streamNodes: 170, radial: 12, drops: 60, poolRings: 26, poolSeg: 96, shadows: false }
-              : { dpr: Math.min(devicePixelRatio, 2), streamNodes: 280, radial: 18, drops: 180, poolRings: 44, poolSeg: 160, shadows: true };
+const LOW = params.has("lite") || (navigator.deviceMemory || 8) <= 2;
+const DPR = devicePixelRatio || 1;
+const RES = mobile ? { max: Math.min(DPR, 2.6), min: Math.min(DPR, 1.6) }
+                   : { max: DPR >= 1.5 ? Math.min(DPR, 2) : 1.5, min: Math.min(DPR, 1) };   // на обычном мониторе — суперсэмплинг ×1.5
+const Q = LOW ? { streamNodes: 170, radial: 12, drops: 60, poolRings: 28, poolSeg: 140, shadows: false, shadowMap: 1024 }
+     : mobile ? { streamNodes: 220, radial: 14, drops: 110, poolRings: 34, poolSeg: 180, shadows: true, shadowMap: 1024 }
+              : { streamNodes: 280, radial: 18, drops: 180, poolRings: 44, poolSeg: 240, shadows: true, shadowMap: 2048 };
 
 /* ---------------- рендер ---------------- */
 const canvas = $("#scene");
-const R = new THREE.WebGLRenderer({ canvas, antialias: !LOW, powerPreference: "high-performance" });
-R.setPixelRatio(Q.dpr); R.setSize(innerWidth, innerHeight);
+const R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", stencil: false });
+let dpr = LOW ? RES.min : RES.max;
+const view = { w: 0, h: 0 };
+function resize(force) {           // размер по самому canvas (100lvh): адресная строка iOS не пересоздаёт буферы
+  const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
+  if (!force && w === view.w && h === view.h) return false;
+  view.w = w; view.h = h; R.setPixelRatio(dpr); R.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  return true;
+}
 R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.outputColorSpace = THREE.SRGBColorSpace;
 R.localClippingEnabled = true;
 R.shadowMap.enabled = Q.shadows; R.shadowMap.type = THREE.PCFSoftShadowMap;
+const ANISO = Math.min(8, R.capabilities.getMaxAnisotropy());
 
 const scene = new THREE.Scene();
-const BG = new THREE.Color("#0b0705");
-scene.background = BG; scene.fog = new THREE.Fog(BG, 7, 17);
-// окружение для отражений: тёмная комната с золотыми световыми панелями (как студия в Blender, blender/bake_lit.py --dark)
-function goldEnv() {
-  const s = new THREE.Scene();
-  s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.MeshBasicMaterial({ color: 0x0d0805, side: THREE.BackSide })));
-  const panel = (w, h, pos, col, k) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k), side: THREE.DoubleSide }));
-    m.position.set(...pos); m.lookAt(0, 0, 0); s.add(m);
-  };
-  panel(2.4, 4, [-4, 3.5, 3], 0xffd29a, 6);     // ключевой, тёплый
-  panel(1.4, 3.4, [3.5, 2.5, -3.5], 0xffa955, 7); // контровой, золотой
-  panel(1.2, 2.6, [-3.4, 1.8, -3], 0xffb46a, 3);
-  panel(4, 1.2, [0, 5, 0], 0xffe2bd, 1.6);
-  return new THREE.PMREMGenerator(R).fromScene(s, .02).texture;
-}
-scene.environment = goldEnv();
-scene.environmentIntensity = 1;
-
 const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, .05, 60);
+resize(true);
 
 // свет: тёплый ключ сверху-слева (тени), контровой сзади, мягкое заполнение
 const hemi = new THREE.HemisphereLight(0xffe2c0, 0x1a0f08, .12); scene.add(hemi);
 const key = new THREE.SpotLight(0xffd8a8, 240, 30, .55, .6, 1.6); key.position.set(-3.5, 9, 5); key.target.position.set(.6, 0, 0);
-key.castShadow = Q.shadows; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.radius = 6;
+key.castShadow = Q.shadows; key.shadow.mapSize.set(Q.shadowMap, Q.shadowMap); key.shadow.bias = -.0004; key.shadow.radius = 6;
 scene.add(key, key.target);
 const cupLight = new THREE.DirectionalLight(0xfff0de, 2.2); cupLight.position.set(-2, 8, 6); cupLight.target.position.set(1.55, 5.4, 0); scene.add(cupLight, cupLight.target);
 const rim = new THREE.DirectionalLight(0xffa955, 3.2); rim.position.set(4, 6, -6); scene.add(rim);
@@ -63,14 +64,29 @@ const rim2 = new THREE.DirectionalLight(0xffb873, 1.6); rim2.position.set(-5, 3,
 const accentLight = new THREE.PointLight(0xc0773a, 6, 8, 2); accentLight.position.set(.6, 1.6, 1.6); scene.add(accentLight);
 
 // сцена-«стол»: тёмная полированная поверхность, уходящая в темноту (в ней отражается золотой свет)
-const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 96), new THREE.MeshPhysicalMaterial({ color: 0x1c110a, roughness: .34, clearcoat: .6, clearcoatRoughness: .3 }));
-floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+// пол не обрывается краем, а плавно растворяется в фоне студии (радиальная прозрачность)
+function floorFade() {
+  const c = document.createElement("canvas"); c.width = c.height = 512; const x = c.getContext("2d");
+  const g = x.createRadialGradient(256, 256, 0, 256, 256, 256);
+  g.addColorStop(0, "#fff"); g.addColorStop(.3, "#fff"); g.addColorStop(.62, "rgba(255,255,255,.55)"); g.addColorStop(.86, "rgba(255,255,255,.12)"); g.addColorStop(1, "#000");
+  x.fillStyle = "#000"; x.fillRect(0, 0, 512, 512); x.fillStyle = g; x.fillRect(0, 0, 512, 512);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = ANISO; return t;
+}
+const floorMat = new THREE.MeshPhysicalMaterial({ color: 0x1c110a, roughness: .42, specularIntensity: .45, clearcoat: .4, clearcoatRoughness: .35,
+  alphaMap: floorFade(), transparent: true, depthWrite: false });
+const floor = new THREE.Mesh(new THREE.CircleGeometry(13, 160), floorMat);
+floor.rotation.x = -Math.PI / 2; floor.position.x = .7; floor.receiveShadow = true; floor.renderOrder = -10; scene.add(floor);
+
+// фон, туман, отражения и свет в палитре текущего напитка (palettes.js)
+const stage = new Stage(R, scene, { floorMat, rims: [rim, rim2], hemi, palette: PALETTES.intro });
+const paletteOf = d => PALETTES[d.id] || PALETTES.intro;
 
 /* ---------------- модели ---------------- */
 const loader = new GLTFLoader(), cache = new Map(), texLoader = new THREE.TextureLoader();
-const glassMat = (ice = false) => new THREE.MeshPhysicalMaterial({ color: ice ? 0xf4f9ff : 0xffffff, metalness: 0, roughness: ice ? .06 : .02,
+const glassCache = {};               // один материал стекла на всю сцену (меньше переключений шейдеров)
+const glassMat = (ice = false) => glassCache[ice] || (glassCache[ice] = new THREE.MeshPhysicalMaterial({ color: ice ? 0xf4f9ff : 0xffffff, metalness: 0, roughness: ice ? .06 : .02,
   transmission: 1, thickness: ice ? .012 : .005, ior: ice ? 1.31 : 1.5, specularIntensity: 1, envMapIntensity: 1.2,
-  attenuationColor: new THREE.Color(1, .96, .9), attenuationDistance: .3 });
+  attenuationColor: new THREE.Color(1, .96, .9), attenuationDistance: .3 }));
 // Запечённые модели: свет, тени и цветокоррекция Blender уже в текстуре (emissive, без повторной цветокоррекции),
 // живые только блики (specular) и стекло/лёд с преломлением.
 function prepare(root, shadowUrl) {
@@ -78,16 +94,19 @@ function prepare(root, shadowUrl) {
     if (!o.isMesh) return;
     const m = o.material, ud = o.userData;
     if (ud.baked) {
+      // анизотропная фильтрация: боковые стенки стакана видны под острым углом — без неё запечённая текстура «мылится»
+      if (m.map) { m.map.anisotropy = ANISO; m.map.generateMipmaps = true; m.map.minFilter = THREE.LinearMipmapLinearFilter; m.map.magFilter = THREE.LinearFilter; }
+      o.castShadow = false; o.receiveShadow = false;   // тени уже запечены в текстуру и <id>_shadow.png
       const inside = /liquid/.test(o.name), cream = /cream|foam|crema/.test(o.name);
       o.material = new THREE.MeshPhysicalMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: m.map, emissiveIntensity: 1 / (ud.bake_gain || 1),
         roughness: cream ? .45 : .22, specularIntensity: inside ? 0 : cream ? .3 : .55, clearcoat: inside || cream ? 0 : .6, clearcoatRoughness: .12,
         envMapIntensity: .9, toneMapped: false });
     } else if (m && m.transmission > 0) {
-      o.material = glassMat(/ice/i.test(o.name)); o.castShadow = false;
+      o.material = glassMat(/ice/i.test(o.name)); o.castShadow = false; o.receiveShadow = false;
     }
   });
   if (shadowUrl) {
-    const t = texLoader.load(shadowUrl); t.colorSpace = THREE.SRGBColorSpace;
+    const t = texLoader.load(shadowUrl); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO;
     const box = new THREE.Box3().setFromObject(root);
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(.36, .36), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: .85, depthWrite: false, toneMapped: false }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = box.min.y + .0004; sh.userData.shadow = true; sh.renderOrder = -1;
@@ -95,9 +114,25 @@ function prepare(root, shadowUrl) {
   }
 }
 function loadModel(url, shadowUrl) {
-  if (!cache.has(url)) cache.set(url, new Promise((res, rej) => loader.load(url, g => { prepare(g.scene, shadowUrl); res(g.scene); }, undefined, rej)));
+  if (!cache.has(url)) cache.set(url, new Promise((res, rej) => loader.load(url, g => {
+    prepare(g.scene, shadowUrl);
+    // шейдеры компилируем заранее (параллельно), чтобы первое появление напитка не дёргало кадр
+    if (R.extensions.has("KHR_parallel_shader_compile")) R.compileAsync(g.scene, camera, scene).catch(() => {}).then(() => res(g.scene));
+    else { R.compile(g.scene, camera, scene); res(g.scene); }
+  }, undefined, rej)));
   return cache.get(url).then(m => m.clone(true));
 }
+// Память GPU: текстуры держим только у ближайших напитков. dispose() освобождает видеопамять,
+// а картинка остаётся в JS — warm() заранее загружает её обратно, до того как напиток понадобится.
+function texturesOf(root) {
+  const s = new Set();
+  root.traverse(o => { if (o.isMesh) ["map", "emissiveMap", "normalMap", "roughnessMap"].forEach(k => o.material[k] && s.add(o.material[k])); });
+  return s;
+}
+const gpu = {
+  warm(root) { if (root.userData.resident) return; root.userData.resident = true; texturesOf(root).forEach(t => t.image && R.initTexture(t)); },
+  release(root) { if (root.userData.resident === false) return; root.userData.resident = false; texturesOf(root).forEach(t => t.dispose()); },
+};
 
 /* ---------------- вступление ---------------- */
 const CUP_POS = new THREE.Vector3(1.55, 5.35, 0), CUP_S = 10;
@@ -177,8 +212,17 @@ DRINKS.forEach((d, i) => { const b = document.createElement("button"); b.type = 
   b.onclick = () => { const n = DRINKS.length, k = ((i - carousel.index) % n + n) % n; if (k) carousel.go(k <= n / 2 ? 1 : -1); }; dotsEl.appendChild(b); });
 const info = { key: $("#d-key"), name: $("#d-name"), desc: $("#d-desc"), price: $("#d-price"), meta: $("#d-meta"), comp: $("#d-comp"), vol: $("#d-vol"), count: $("#d-count"),
   hit: $("#d-hit"), dots: dotsEl, feats: $("#d-feats") };
-const carousel = new Carousel({ scene, camera, loadModel, drinks: DRINKS, el: menuEl, info,
-  onTheme: d => { const c = new THREE.Color(d.accent); gsap.to(accentLight.color, { r: c.r, g: c.g, b: c.b, duration: 1 }); document.documentElement.style.setProperty("--accent", d.accent); } });
+const carousel = new Carousel({ scene, camera, loadModel, drinks: DRINKS, el: menuEl, info, gpu,
+  keep: 2,                                                   // сколько соседей держать в видеопамяти с каждой стороны
+  // смена напитка: фон, свет и отражения перетекают в его палитру синхронно с вылетом модели
+  onTransition: (d, { duration, delay }) => {
+    stage.setPalette(paletteOf(d), { duration, delay });
+    const c = new THREE.Color(d.accent); gsap.to(accentLight.color, { r: c.r, g: c.g, b: c.b, duration, delay, ease: "power2.inOut" });
+  },
+  onSettled: i => {                                          // после перехода готовим отражения соседей, пока ничего не движется
+    const n = DRINKS.length; setTimeout(() => { stage.prewarm(paletteOf(DRINKS[(i + 1) % n])); stage.prewarm(paletteOf(DRINKS[(i - 1 + n) % n])); }, 120);
+  },
+  onTheme: d => document.documentElement.style.setProperty("--accent", d.accent) });
 $("#next").onclick = () => carousel.go(1); $("#prev").onclick = () => carousel.go(-1);
 /* ---------------- корзина ---------------- */
 const cart = new Map();   // id → количество
@@ -216,40 +260,76 @@ $("#toMenu").onclick = e => { e.preventDefault(); if (!introDone) $("#skip").cli
 /* ---------------- 3D-зёрна и корица ---------------- */
 const introProps = new Props(scene, { beans: LOW ? 8 : 14, sticks: 2 });
 introProps.scatter(CUP_POS.clone().add(new THREE.Vector3(.5, -.5, -.6)), 2.3, 1.7, 1.2, .3, [{ p: CUP_POS, r: 1.35 }]);
-const menuProps = new Props(scene, { beans: LOW ? 5 : 9, sticks: 2 });
+const menuProps = new Props(scene, { beans: LOW ? 5 : 9, sticks: 2, shadows: false });   // парящие детали меню без тени: тёмные пятна на луже отвлекали от напитка
 menuProps.group.visible = false;
 function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 1800); }
 
 /* ---------------- кадр ---------------- */
 const clock = new THREE.Clock();
-const P = new THREE.Vector3(), T = new THREE.Vector3();
-let simAcc = 0, simT = 0;
-function frame() {
+const P = new THREE.Vector3(), T = new THREE.Vector3(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), FOCUS = new THREE.Vector3();
+let simAcc = 0, simT = 0, fluidDone = false;
+// после вступления жидкость больше не нужна: убираем струю, капли и чашку из сцены и освобождаем видеопамять
+function retireFluid() {
+  fluidDone = true;
+  [stream.mesh, stream.capA, stream.capB, drops.mesh, liquid.mesh].forEach(m => { m.removeFromParent(); m.geometry.dispose(); });
+  stream.mat.dispose(); stream.normal.dispose(); liquid.mat.map && liquid.mat.map.dispose(); liquid.mat.dispose();
+  if (cupModel) { cup.removeFromParent(); cupModel.traverse(o => o.isMesh && o.geometry.dispose()); }
+  pool.live = false;                       // лужа застывает: геометрию больше не пересчитываем каждый кадр
+}
+
+/* адаптивное разрешение: держим плавные 60 кадров, жертвуя пикселями только при реальной нехватке скорости */
+const perf = { acc: 0, n: 0, last: 0, cool: 0, ceil: RES.max, fps: 60 };
+function adapt(realDt, now) {
+  if (document.hidden || realDt > .2) return;
+  perf.acc += realDt; perf.n++;
+  if (perf.acc < 1.2) return;
+  const avg = perf.acc / perf.n; perf.fps = 1 / avg; perf.acc = 0; perf.n = 0;
+  if (now < perf.cool || carousel.busy) return;                        // не меняем буферы во время перехода
+  if (avg > 1 / 45 && dpr > RES.min + .01) {                           // медленно: снижаем на шаг
+    perf.ceil = dpr - .1; dpr = Math.max(RES.min, dpr - (avg > 1 / 30 ? .4 : .2)); resize(true); perf.cool = now + 2.5;
+  } else if (avg < 1 / 57 && dpr < Math.min(perf.ceil, RES.max) - .01) {  // запас есть: осторожно повышаем
+    dpr = Math.min(perf.ceil, RES.max, dpr + .1); resize(true); perf.cool = now + 4;
+  }
+}
+
+let visible = true;
+function frame(now) {
+  requestAnimationFrame(frame);
   const realDt = Math.min(clock.getDelta(), .25), dt = Math.min(realDt, 1 / 30), t = clock.elapsedTime;
+  adapt(realDt, t);
+  // меню прокручено далеко вниз (о нас, контакты): сцена закрыта блоками — не рисуем
+  visible = !introDone || scrollY < menuEl.offsetTop + menuEl.offsetHeight * 1.15;
+  if (!visible) return;
   // камера по прогрессу прокрутки, плюс наезд в начале и приближение к выбранному напитку
-  const p = scrollState.p;
+  const p = scrollState.p, aspect = view.w / view.h;
   camPos.getPoint(p, P); camTgt.getPoint(p, T);
   P.z += camPush.v * 1.1; P.y += camPush.v * .25;
+  FOCUS.copy(T);
   if (introDone) {
     const c = carousel.center, z = carousel.zoom.v;
-    const shift = (innerWidth / innerHeight > 1 ? -.95 : 0);          // на широком экране напиток правее центра, слева текст
+    const shift = (aspect > 1 ? -.95 : 0);                               // на широком экране напиток правее центра, слева текст
     T.x += (c.x - .7 + shift) * Math.min(1, p * 1.2); P.x += (c.x - .7 + shift) * Math.min(1, p * 1.2);
-    if (innerWidth / innerHeight < 1) { const k = Math.min(1, p * 1.2); T.y -= .82 * k; P.z += 1.3 * k; P.y += .2 * k; }   // телефон: напиток выше текста
-    P.lerp(new THREE.Vector3(c.x, 1.25, c.z + 3.3), z * .75); T.lerp(new THREE.Vector3(c.x, .62, c.z), z);
+    if (aspect < 1) { const k = Math.min(1, p * 1.2); T.y -= .82 * k; P.z += 1.3 * k; P.y += .2 * k; }   // телефон: напиток выше текста
+    P.lerp(V1.set(c.x, 1.25, c.z + 3.3), z * .75); T.lerp(V2.set(c.x, .62, c.z), z);
+    FOCUS.set(c.x, .62, c.z).lerp(T, 1 - Math.min(1, p * 1.2));
   }
   camera.position.copy(P); camera.lookAt(T);
 
-  if (cupModel && liquid) {
+  if (!fluidDone && cupModel && liquid) {
     cup.rotation.z = tilt.v;
     simAcc += realDt;
     let steps = 0;
-    while (simAcc >= 1 / 60 && steps < 15) { simAcc -= 1 / 60; steps++; simT += 1 / 60; simulate(1 / 60, simT); }
-    stream.build(simT); pool.update(simT, realDt, 0);   // сетки строим один раз за кадр
+    while (simAcc >= 1 / 60 && steps < 6) { simAcc -= 1 / 60; steps++; simT += 1 / 60; simulate(1 / 60, simT); }
+    if (steps >= 6) simAcc = 0;                                          // после долгого кадра не «догоняем» симуляцию лавиной шагов
+    stream.build(simT);
+    if (introDone && stream.nodes.length < 3 && !drops.list.length && flowScale.v === 0) retireFluid();
   }
+  if (pool) pool.update(simT += fluidDone ? realDt : 0, realDt, 0);
   carousel.update(dt, t);
-  introProps.update(dt, t); if (menuProps.group.visible) menuProps.update(dt, t);
+  if (!introDone || p < .98) introProps.update(dt, t);
+  if (menuProps.group.visible) menuProps.update(dt, t);
+  stage.update(camera, FOCUS, aspect);
   R.render(scene, camera);
-  requestAnimationFrame(frame);
 }
 function simulate(dt, t) {
   {
@@ -280,7 +360,17 @@ function simulate(dt, t) {
   }
 }
 
-addEventListener("resize", () => { R.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); ScrollTrigger.refresh(); });
+let rsT = 0, lastW = innerWidth;
+addEventListener("resize", () => {          // с задержкой: при вращении/адресной строке не пересоздаём буферы десятки раз
+  clearTimeout(rsT);
+  rsT = setTimeout(() => { resize(); if (innerWidth !== lastW) { lastW = innerWidth; ScrollTrigger.refresh(); } }, 150);
+});
+// для проверки качества: window.__korica() в консоли
+window.__korica = () => ({ dpr: +dpr.toFixed(2), fps: Math.round(perf.fps), size: [view.w, view.h], buffer: [R.domElement.width, R.domElement.height],
+  msaa: R.getContext().getContextAttributes().antialias, textures: R.info.memory.textures, geometries: R.info.memory.geometries,
+  resident: carousel.items.map((h, i) => h && h.userData.model && h.userData.model.userData.resident ? i : null).filter(v => v !== null).join(","),
+  palette: +stage.mix.t.toFixed(2), modelX: carousel.current() ? +carousel.current().position.x.toFixed(2) : null,
+  programs: R.info.programs.length, calls: R.info.render.calls, triangles: R.info.render.triangles, drink: introDone ? DRINKS[carousel.index].name : "intro" });
 
 /* ---------------- старт ---------------- */
 history.scrollRestoration = "manual"; scrollTo(0, 0);
