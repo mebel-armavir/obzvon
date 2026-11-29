@@ -1,0 +1,154 @@
+"""Запекание света из Blender в модель напитка для сайта (качество «почти как рендер»).
+
+Запуск: python bake_lit.py <drinks.blend> <out_dir> <коллекция> [samples]
+Пример: python bake_lit.py drinks.blend ../glb 3_latte_ribbed 96
+
+Что делает:
+- считает в Cycles освещение (свет, тени, отражённый свет, подповерхностное рассеивание) напитка, пенки, сливок
+  и «рисует» его в текстуры; браузеру остаётся показать готовое;
+- запекает мягкую тень под стаканом в отдельную прозрачную картинку <коллекция>_shadow.png;
+- стекло не запекается: в браузере оно живое (преломление, блики);
+- сохраняет <коллекция>_lit.glb, у запечённых объектов в extras: baked=1, bake_gain=k (яркость = текстура / k).
+"""
+import sys
+from pathlib import Path
+
+import bpy  # noqa: I001
+import numpy as np
+
+src, out, name = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+samples = int(sys.argv[4]) if len(sys.argv) > 4 else 96
+out.mkdir(parents=True, exist_ok=True)
+bpy.ops.wm.open_mainfile(filepath=str(src))
+scene = bpy.context.scene
+scene.render.engine = "CYCLES"
+scene.cycles.device = "CPU"
+scene.cycles.samples = samples
+scene.render.bake.margin = 12
+
+coll = bpy.data.collections[name]
+stage = bpy.data.collections.get(name + "_stage")
+for c in bpy.data.collections:
+    if c.name[:2] in ("1_", "2_", "3_", "4_"):
+        vis = c in (coll, stage)
+        c.hide_render = not vis
+        c.hide_viewport = not vis
+
+
+def is_glass(ob):
+    return any(m and m.get("shadow_pass") for m in ob.data.materials)
+
+
+def select_only(ob):
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.hide_set(False)
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+
+
+def srgb(x):
+    x = np.clip(x, 0, 1)
+    return np.where(x <= .0031308, x * 12.92, 1.055 * np.power(x, 1 / 2.4) - .055)
+
+
+def bake_float(ob, size, setup=None):
+    img = bpy.data.images.new(ob.name + "_bake", size, size, float_buffer=True)
+    nodes = []
+    for m in ob.data.materials:
+        n = m.node_tree.nodes.new("ShaderNodeTexImage"); n.image = img
+        m.node_tree.nodes.active = n; nodes.append((m, n))
+    select_only(ob)
+    bpy.ops.object.bake(type="COMBINED", pass_filter={"DIRECT", "INDIRECT", "DIFFUSE", "TRANSMISSION", "EMIT"})
+    px = np.array(img.pixels[:], dtype=np.float32).reshape(size, size, 4)
+    for m, n in nodes:
+        m.node_tree.nodes.remove(n)
+    bpy.data.images.remove(img)
+    return px
+
+
+def save_png(px, path, size):
+    img = bpy.data.images.new(path.stem, size, size, alpha=True)
+    img.pixels[:] = px.ravel()
+    img.filepath_raw = str(path); img.file_format = "PNG"; img.save()
+    return img
+
+
+# --- 1. запекаем свет на напиток, пенку, сливки
+baked = []
+for ob in list(coll.objects):
+    if ob.type != "MESH" or is_glass(ob):
+        continue
+    select_only(ob)
+    for mdf in list(ob.modifiers):  # модификаторы применяем, иначе UV теряется при запекании
+        bpy.ops.object.modifier_apply(modifier=mdf.name)
+    if len(ob.data.polygons) > 40000:  # для браузера упрощаем сетку, детали остаются в запечённой текстуре
+        dm = ob.modifiers.new("Decimate", "DECIMATE"); dm.ratio = 40000 / len(ob.data.polygons)
+        bpy.ops.object.modifier_apply(modifier=dm.name)
+    me = ob.data
+    uv = me.uv_layers.new(name="bake")
+    me.uv_layers.active = uv
+    select_only(ob)
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.012)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    size = 2048 if len(me.polygons) > 20000 else 1024
+    print("bake", ob.name, size, flush=True)
+    px = bake_float(ob, size)
+    rgb = px[..., :3]
+    covered = rgb[px[..., 3] > .5].max(-1)  # только запечённые пиксели, без пустых полей развёртки
+    gain = float(min(1.0, .97 / max(np.percentile(covered, 99.5), 1e-4)))
+    lit = np.dstack([srgb(rgb * gain), np.ones(rgb.shape[:2])])
+    baked.append((ob, lit, size, gain))
+
+# заменяем материалы на запечённые текстуры (до экспорта, после всех запеканий)
+for ob, lit, size, gain in baked:
+    img = save_png(lit, out / f"{ob.name}_lit.png", size)
+    m = bpy.data.materials.new(ob.name + "_lit"); m.use_nodes = True
+    nt = m.node_tree; b = nt.nodes["Principled BSDF"]
+    t = nt.nodes.new("ShaderNodeTexImage"); t.image = img
+    uvn = nt.nodes.new("ShaderNodeUVMap"); uvn.uv_map = "bake"
+    nt.links.new(uvn.outputs["UV"], t.inputs["Vector"])
+    nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = .45
+    me = ob.data
+    me.materials.clear(); me.materials.append(m)
+    for l in [l for l in me.uv_layers if l.name != "bake"]:
+        me.uv_layers.remove(l)
+    ob["baked"] = 1
+    ob["bake_gain"] = gain
+
+# --- 2. тень под стаканом: белая плоскость, свет со стаканом / свет без стакана
+S = 512
+bpy.ops.mesh.primitive_plane_add(size=.36, location=(0, 0, .0004))
+pl = bpy.context.active_object; pl.name = name + "_shadow"
+pm = bpy.data.materials.new("shadow_white"); pm.use_nodes = True
+pm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (.8, .8, .8, 1)
+pm.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 1
+pl.data.materials.append(pm)
+with_obj = bake_float(pl, S)[..., :3].mean(-1)
+for ob in coll.objects:
+    ob.hide_render = True
+without = bake_float(pl, S)[..., :3].mean(-1)
+for ob in coll.objects:
+    ob.hide_render = False
+ratio = np.clip(with_obj / np.maximum(without, 1e-4), 0, 1)
+a = (1 - ratio)
+yy, xx = np.mgrid[0:S, 0:S] / (S - 1) * 2 - 1
+a *= np.clip((1 - np.hypot(xx, yy)) * 3, 0, 1)  # мягко гасим к краям
+sh = np.dstack([np.full((S, S), .16), np.full((S, S), .11), np.full((S, S), .07), np.clip(a * 1.1, 0, 1)])
+save_png(sh, out / f"{name}_shadow.png", S)
+bpy.data.objects.remove(pl)
+print("shadow ok", flush=True)
+
+# --- 3. экспорт GLB (стекло: Principled напрямую в выход, без трюка с тенью)
+for m in bpy.data.materials:
+    if m.get("shadow_pass"):
+        nt = m.node_tree
+        nt.links.new(nt.nodes["Principled BSDF"].outputs["BSDF"], nt.nodes["Material Output"].inputs["Surface"])
+bpy.ops.object.select_all(action="DESELECT")
+for ob in coll.objects:
+    ob.select_set(True)
+bpy.ops.export_scene.gltf(filepath=str(out / f"{name}_lit.glb"), use_selection=True, export_apply=True,
+                          export_format="GLB", export_yup=True, export_image_format="JPEG",
+                          export_jpeg_quality=92, export_extras=True)
+print("glb ok", out / f"{name}_lit.glb", flush=True)
