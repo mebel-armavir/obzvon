@@ -103,9 +103,11 @@ for ob in list(coll.objects):
     print("bake", ob.name, size, flush=True)
     px = bake_float(ob, size)
     rgb = px[..., :3]
-    covered = rgb[px[..., 3] > .5].max(-1)  # только запечённые пиксели, без пустых полей развёртки
+    covered = rgb.max(-1)[rgb.max(-1) > 1e-6]  # только запечённые пиксели, без пустых полей развёртки
     gain = float(min(1.0, .97 / max(np.percentile(covered, 99.5), 1e-4)))
     lit = np.dstack([srgb(rgb * gain), np.ones(rgb.shape[:2])])
+    med = float(np.median(srgb(covered * gain)))
+    print("check", ob.name, "яркость", round(med, 2), "ТЁМНО!" if med < .25 else "ok", flush=True)
     baked.append((ob, lit, size, gain))
 
 # заменяем материалы на запечённые текстуры (до экспорта, после всех запеканий)

@@ -28,7 +28,7 @@ h1 i{color:#b5793f}
 .card span{font-size:13px;color:var(--muted)}
 .btn{border:0;border-radius:999px;background:var(--ink);color:#fff;padding:10px 16px;font:600 13px var(--body);cursor:pointer;justify-self:start}
 .modal{position:fixed;inset:0;z-index:10;background:rgba(20,16,12,.6);display:grid;place-items:center;padding:16px}
-.modal .box{position:relative;width:min(760px,100%);height:min(760px,86vh);border-radius:26px;background:radial-gradient(circle at 50% 35%,#fbf7f1,#e4dbcf);overflow:hidden}
+.modal .box{position:relative;width:min(760px,100%);height:min(760px,86vh);border-radius:26px;background:#ebe7e2;overflow:hidden}
 .modal canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
 .modal .num{position:absolute;top:14px;left:18px;font-family:"Anton",Impact,sans-serif;font-size:64px;line-height:1;pointer-events:none}
 .modal .t{position:absolute;left:18px;bottom:16px;pointer-events:none;background:rgba(255,255,255,.75);border-radius:14px;padding:8px 12px;font-size:13px}
@@ -43,29 +43,13 @@ h1 i{color:#b5793f}
 <h1>Напитки в <i>3D</i></h1>
 <p class="lead">Модели сделаны в Blender по фотографиям: толстое стекло с фасками, размешанный напиток (молоко и эспрессо, матча и молоко), лёд, пенка, взбитые сливки, рифлёный стакан, стеклянная трубочка. Слева рендер, наведите, чтобы увидеть второй ракурс. Кнопка «Покрутить в 3D» открывает модель (GLB), её можно вращать пальцем или мышкой.</p>
 <div class="grid" id="grid"></div>
-<p class="note">Файлы: сцена Blender <code>styles/3d/blender/drinks.blend</code>, модели <code>styles/3d/glb/*.glb</code>. В веб-версии цвета напитка запечены в текстуру, поэтому она чуть проще рендера.</p>
+<p class="note">Файлы: сцена Blender <code>styles/3d/blender/drinks.blend</code>, модели <code>styles/3d/glb/*.glb</code>. В 3D-версии свет и тени просчитаны в Blender и запечены в модель (<code>blender/bake_lit.py</code>), стекло и лёд живые. Модели: <code>styles/3d/glb_lit/</code>.</p>
 </div>
 <div class="modal" id="modal" hidden><div class="box"><canvas id="c"></canvas><div class="status" id="st">Загружаю модель…</div><span class="num" id="mNum"></span><div class="t" id="mT"></div><button id="x" aria-label="Закрыть">×</button></div></div>
 <script type="module">
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-
-
-function webGlass(root) {             // стекло и лёд из Blender (transmission) → прозрачные материалы для браузера
-  root.traverse(o => {
-    if (!o.isMesh) return;
-    const m = o.material;
-    if (m && m.transmission > 0) {
-      const ice = /ice/i.test(o.name);
-      o.material = new THREE.MeshPhysicalMaterial({ color: ice ? 0xf2f8ff : 0xffffff, roughness: ice ? .08 : .02, metalness: 0,
-        clearcoat: 1, clearcoatRoughness: .03, transparent: true, opacity: ice ? .45 : .16, depthWrite: false,
-        side: THREE.DoubleSide, envMapIntensity: ice ? 1.6 : 2.6 });
-      o.renderOrder = ice ? 1 : 2;
-    }
-  });
-}
+import { studioEnv, setupRenderer, loadLit } from "./lit.js";
 
 const M = [
   { id: "1_latte_tall", n: "Айс-латте", d: "Высокий стакан, молоко снизу, эспрессо растекается сверху, лёд, крема" },
@@ -85,14 +69,15 @@ M.forEach((m, i) => {
 const modal = document.getElementById("modal"), canvas = document.getElementById("c"), st = document.getElementById("st");
 let renderer, scene, cam, controls, current, raf;
 function init() {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
+  setupRenderer(renderer);
   scene = new THREE.Scene();
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), .04).texture;
-  const key = new THREE.DirectionalLight(0xfff4e6, 2.2); key.position.set(-1, 2, 1.2); scene.add(key);
-  cam = new THREE.PerspectiveCamera(30, 1, .01, 10);
-  controls = new OrbitControls(cam, canvas); controls.enableDamping = true; controls.autoRotate = true; controls.autoRotateSpeed = 1.2;
+  scene.background = new THREE.Color(0xebe7e2);
+  scene.environment = studioEnv(renderer);
+  cam = new THREE.PerspectiveCamera(24, 1, .01, 10);
+  controls = new OrbitControls(cam, canvas); controls.enableDamping = true; controls.enablePan = false;
+  controls.autoRotate = true; controls.autoRotateSpeed = 1.2; controls.maxPolarAngle = Math.PI * .55;
 }
 function open(i) {
   modal.hidden = false; if (!renderer) init();
@@ -100,11 +85,12 @@ function open(i) {
   document.getElementById("mT").textContent = M[i].n;
   if (current) { scene.remove(current); current = null; }
   st.hidden = false; st.textContent = "Загружаю модель…";
-  new GLTFLoader().load(`glb/${M[i].id}.glb`, g => {
-    current = g.scene; webGlass(current); scene.add(current); st.hidden = true;
-    const box = new THREE.Box3().setFromObject(current), s = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
-    controls.target.copy(c); cam.position.set(c.x, c.y + s.y * .25, c.z + Math.max(s.y, s.x) * 2.6); controls.update();
-  }, undefined, () => { st.textContent = "Не удалось загрузить модель"; });
+  loadLit("glb_lit", M[i].id, renderer).then(g => {
+    current = g; scene.add(current); st.hidden = true;
+    const box = new THREE.Box3().setFromObject(current.children[0]), s = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+    controls.target.copy(c); cam.position.set(c.x, c.y + s.y * .2, c.z + s.y * 4.6);
+    controls.minDistance = s.y * 2; controls.maxDistance = s.y * 9; controls.update();
+  }, () => { st.textContent = "Не удалось загрузить модель"; });
   cancelAnimationFrame(raf); loop();
 }
 function loop() {
