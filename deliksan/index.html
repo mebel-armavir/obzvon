@@ -86,6 +86,7 @@ select{width:100%;background:var(--panel2);border:1px solid var(--line);border-r
 .code .bar button{border:1px solid var(--line);background:none;border-radius:8px;padding:3px 9px;font-size:12px;color:var(--cream);white-space:nowrap}
 .code .bar button.save{background:var(--accent);color:#0b0820;border-color:var(--accent);font-weight:700}
 .code pre{margin:0;padding:12px 14px;overflow:auto;max-height:420px;font:13px/1.5 var(--mono)}
+.cost{margin-top:6px;font-size:11px;color:var(--muted);text-align:right}
 .attach-chip{display:inline-flex;align-items:center;gap:6px;margin:2px 6px 2px 0;padding:3px 10px;border-radius:999px;background:rgba(139,108,255,.15);font-size:12px;font-family:var(--mono)}
 .typing{display:inline-flex;gap:5px;padding:6px 2px}
 .typing i{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:dots 1s infinite}
@@ -137,7 +138,12 @@ input[type=search],input[type=text]{width:100%;background:var(--panel2);border:1
     <button class="btn primary" id="newChat" type="button">＋ Новый чат</button>
     <span class="label">Чаты</span>
     <div class="chats" id="chats"></div>
-    <span class="label">Нейросеть</span>
+    <span class="label">Мозг</span>
+    <select id="brain" aria-label="Какой мозг использовать">
+      <option value="local">DELIKSAN — бесплатно, на компьютере</option>
+      <option value="pro">DELIKSAN Про — уровень Claude (платно)</option>
+    </select>
+    <span class="label" id="modelLabel">Нейросеть</span>
     <select id="model" aria-label="Модель"></select>
     <div class="status"><span class="dot" id="dot"></span><span id="statusText">Проверяю…</span></div>
     <span class="label">Проект</span>
@@ -157,7 +163,7 @@ input[type=search],input[type=text]{width:100%;background:var(--panel2);border:1
         <textarea id="input" rows="1" placeholder="Спроси DELIKSAN ИИ о чём угодно…"></textarea>
         <button class="icon send" id="send" type="button" aria-label="Отправить">➤</button>
       </div>
-      <div class="hint">Нейросеть работает на вашем компьютере: бесплатно, без лимитов и без интернета. Enter — отправить, Shift+Enter — новая строка.</div>
+      <div class="hint">Бесплатный мозг работает на компьютере без интернета, «Про» — через Claude, платно. Enter — отправить, Shift+Enter — новая строка.</div>
     </div>
   </section>
 
@@ -174,7 +180,10 @@ input[type=search],input[type=text]{width:100%;background:var(--panel2);border:1
   <div class="step"><em>2</em><div><p><b>Скачайте и запустите установщик</b> двойным кликом. Он скачает основу, создаст на компьютере нейросеть <b>deliksan</b> и разрешит этому приложению подключаться.</p><p><a href="ustanovka.bat" download="DELIKSAN-II-ustanovka.bat">Скачать установщик</a></p></div></div>
   <div class="step"><em>3</em><div><p><b>Откройте это приложение в Chrome или Edge.</b> Если браузер спросит про доступ к устройствам в локальной сети, нажмите «Разрешить».</p></div></div>
   <div class="step"><em>4</em><div><p><b>Подключите папку проекта</b> (кнопка 📁 слева). Скачать проект: GitHub Desktop → Clone → <code>mebel-armavir/obzvon</code>.</p></div></div>
-  <span class="label">Адрес нейросети</span>
+  <div class="step"><em>★</em><div><p><b>DELIKSAN Про — код на уровне Claude.</b> Внутри работает Claude Opus 5.5, тот же уровень, что у Claude Code. Платно, по факту: примерно 5–40 ₽ за обычный ответ, 50–150 ₽ за целый сайт. Цена каждого ответа видна под ним.</p>
+    <p>Ключ: <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a> → войти → пополнить баланс (Billing) → API keys → Create key → вставить сюда. Ключ хранится только в этом браузере.</p>
+    <input type="password" id="apiKey" placeholder="sk-ant-..." aria-label="Ключ Claude API" autocomplete="off"></div></div>
+  <span class="label">Адрес нейросети (для бесплатного режима)</span>
   <input type="text" id="baseUrl" aria-label="Адрес Ollama">
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="check" type="button">Проверить подключение</button><button class="btn" id="closeSetup" type="button">Закрыть</button></div>
 </div></div>
@@ -199,6 +208,9 @@ const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&
 let chats = store.get("dlx-chats", []), current = store.get("dlx-current", null);
 let base = store.get("dlx-base", "http://localhost:11434");
 let dir = null, fileIndex = [], attached = [], controller = null, knowledge = "";
+let brain = store.get("dlx-brain", "local"), proKey = store.get("dlx-key", "");
+const PRO_MODEL = "claude-opus-5-5";
+const SDK_URL = "./vendor/anthropic-sdk-1.9.0.mjs"; // официальная библиотека @anthropic-ai/sdk 1.9.0, собрана в один файл
 
 /* ---------------- знания о проекте ---------------- */
 async function loadKnowledge() {
@@ -224,6 +236,15 @@ ${knowledge}`;
 /* ---------------- нейросеть (Ollama) ---------------- */
 async function checkOllama() {
   const dot = $("#dot"), st = $("#statusText"), sel = $("#model");
+  $("#brain").value = brain;
+  if (brain === "pro") {
+    $("#modelLabel").textContent = "Модель";
+    sel.innerHTML = "<option>Claude Opus 5.5</option>";
+    dot.classList.toggle("ok", !!proKey);
+    st.textContent = proKey ? "Про: ключ вставлен" : "Про: вставьте ключ в настройках";
+    return !!proKey;
+  }
+  $("#modelLabel").textContent = "Нейросеть";
   try {
     const r = await fetch(base + "/api/tags"); if (!r.ok) throw 0;
     const j = await r.json(), models = (j.models || []).map(m => m.name);
@@ -236,9 +257,57 @@ async function checkOllama() {
     dot.classList.remove("ok"); st.textContent = "Не подключена"; sel.innerHTML = "<option>—</option>"; return false;
   }
 }
-$("#model").onchange = e => store.set("dlx-model", e.target.value);
+$("#model").onchange = e => { if (brain === "local") store.set("dlx-model", e.target.value); };
+$("#brain").onchange = async e => {
+  brain = e.target.value; store.set("dlx-brain", brain);
+  const ok = await checkOllama();
+  if (brain === "pro" && !ok) { $("#baseUrl").value = base; $("#apiKey").value = proKey; $("#setup").hidden = false; $("#apiKey").focus(); }
+};
+
+/* DELIKSAN Про: Claude через официальную библиотеку Anthropic */
+async function askPro(chat, ai) {
+  const mod = await import(SDK_URL), Anthropic = mod.default;
+  const client = new Anthropic({ apiKey: proKey, dangerouslyAllowBrowser: true });
+  const history = chat.messages.slice(0, -1).filter(m => m.content && !m.content.startsWith("⚠️"))
+    .map(m => ({ role: m.role, content: m.content }));
+  while (history.length && history[0].role !== "user") history.shift();
+  try {
+    const stream = client.beta.messages.stream({
+      model: PRO_MODEL, max_tokens: 64000,
+      thinking: { type: "adaptive" }, output_config: { effort: "high" },
+      betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+      cache_control: { type: "ephemeral" },
+      system: systemPrompt(), messages: history,
+    }, { signal: controller.signal });
+    for await (const ev of stream) {
+      if (ev.type === "content_block_delta" && ev.delta.type === "text_delta") { ai.content += ev.delta.text; renderLast(); }
+    }
+    const fin = await stream.finalMessage();
+    if (fin.stop_reason === "refusal") ai.content += (ai.content ? "\n\n" : "") + "⚠️ Claude отказался отвечать на этот запрос. Переформулируйте.";
+    else if (fin.stop_reason === "max_tokens") ai.content += "\n\n⚠️ Ответ получился слишком длинным и обрезан. Напишите «продолжи».";
+    const u = fin.usage || {};
+    ai.cost = ((u.input_tokens || 0) * 4 + (u.cache_creation_input_tokens || 0) * 5 + (u.cache_read_input_tokens || 0) * 0.2 + (u.output_tokens || 0) * 20) / 1e6;
+  } catch (e) {
+    if (e instanceof mod.APIUserAbortError) return;
+    let t = "Не получилось связаться с Claude.";
+    if (e instanceof mod.AuthenticationError) t = "Ключ не подходит. Проверьте его в «Установка и настройки».";
+    else if (e instanceof mod.PermissionDeniedError) t = "У ключа нет доступа. Проверьте ключ и баланс на platform.claude.com.";
+    else if (e instanceof mod.RateLimitError) t = "Слишком много запросов подряд. Подождите минуту.";
+    else if (e instanceof mod.BadRequestError) t = /credit|balance/i.test(e.message) ? "На балансе закончились деньги. Пополните на platform.claude.com → Billing." : "Claude не принял запрос: " + e.message;
+    else if (e instanceof mod.APIConnectionError) t = "Нет связи с Claude. Проверьте интернет.";
+    else if (e instanceof mod.APIError) t = "Claude ответил ошибкой " + e.status + ". Попробуйте ещё раз.";
+    ai.content += (ai.content ? "\n\n" : "") + "⚠️ " + t;
+  }
+}
 
 async function ask(chat) {
+  if (brain === "pro") {
+    if (!proKey) { $("#apiKey").value = ""; $("#setup").hidden = false; toast("Вставьте ключ Claude"); return; }
+    controller = new AbortController(); setBusy(true);
+    const ai = { role: "assistant", content: "" }; chat.messages.push(ai); render();
+    try { await askPro(chat, ai); } catch (e) { console.error('DLX', e && e.message); ai.content += "⚠️ Не удалось загрузить библиотеку Claude. Проверьте интернет."; }
+    controller = null; setBusy(false); save(); render(); return;
+  }
   const model = $("#model").value;
   const msgs = [{ role: "system", content: systemPrompt() }, ...chat.messages.map(m => ({ role: m.role, content: m.content }))];
   controller = new AbortController(); setBusy(true);
@@ -326,7 +395,8 @@ function render() {
 function msgHtml(m) {
   const files = (m.files || []).map(f => `<span class="attach-chip">📄 ${esc(f)}</span>`).join("");
   const body = m.role === "assistant" && !m.content ? '<span class="typing"><i></i><i></i><i></i></span>' : (m.role === "user" ? `<p>${esc(m.display || m.content).replace(/\n/g, "<br>")}</p>` : md(m.content));
-  return `<div class="msg ${m.role === "user" ? "user" : "ai"}"><span class="av">${m.role === "user" ? "Д" : ""}</span><div class="bubble">${files}${body}</div></div>`;
+  const cost = m.cost != null ? `<div class="cost">Про · ≈ $${m.cost < 0.01 ? m.cost.toFixed(3) : m.cost.toFixed(2)} (≈ ${Math.max(1, Math.round(m.cost * 100))} ₽)</div>` : "";
+  return `<div class="msg ${m.role === "user" ? "user" : "ai"}"><span class="av">${m.role === "user" ? "Д" : ""}</span><div class="bubble">${files}${body}${cost}</div></div>`;
 }
 function renderLast() {
   const log = $("#log"), c = cur(), last = log.lastElementChild;
@@ -412,10 +482,11 @@ $("#fileList").onclick = async e => {
 $("#closePicker").onclick = () => $("#picker").hidden = true;
 
 /* ---------------- настройки ---------------- */
-$("#setupBtn").onclick = () => { $("#baseUrl").value = base; $("#setup").hidden = false; };
+$("#setupBtn").onclick = () => { $("#baseUrl").value = base; $("#apiKey").value = proKey; $("#setup").hidden = false; };
 $("#closeSetup").onclick = () => $("#setup").hidden = true;
 $("#check").onclick = async () => { base = $("#baseUrl").value.trim().replace(/\/$/, ""); store.set("dlx-base", base);
-  const ok = await checkOllama(); toast(ok ? "Нейросеть подключена ✓" : "Не подключилась: проверьте шаги 1–3"); if (ok) $("#setup").hidden = true; };
+  proKey = $("#apiKey").value.trim(); store.set("dlx-key", proKey);
+  const ok = await checkOllama(); toast(ok ? (brain === "pro" ? "DELIKSAN Про готов ✓" : "Нейросеть подключена ✓") : (brain === "pro" ? "Вставьте ключ Claude" : "Не подключилась: проверьте шаги 1–3")); if (ok) $("#setup").hidden = true; };
 $("#newChat").onclick = newChat;
 $("#menuBtn").onclick = () => $("#side").classList.toggle("open");
 addEventListener("keydown", e => { if (e.key === "Escape") { $("#setup").hidden = true; $("#picker").hidden = true; } });
