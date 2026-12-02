@@ -140,6 +140,8 @@ def freelance_ru():
                 continue
             at = datetime.strptime(d.group(1), "%d.%m.%Y %H:%M").replace(tzinfo=MSK)
             oldest = at
+            if "task-badge--premium" in a or "task-badge--all" not in a:
+                continue  # «Только для Премиум» — откликнуться бесплатно нельзя
             cat = re.search(r'task-chip--cat">(.*?)<', a)
             desc = re.search(r'task-card__desc">(.*?)</p>', a, re.S)
             bud = re.search(r'task-card__budget">\s*<span class="bold">([^<]+)<', a)
