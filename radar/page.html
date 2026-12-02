@@ -1,0 +1,583 @@
+<title>Радар находок</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Макет: «радар» в шапке → панель поиска и рандома → сетка карточек-ценников → проверка объявления → 10 направлений с описаниями */
+:root{
+  --bg:#eef1f7; --bg2:#e2e8f3; --surface:#ffffff; --ink:#131a2b; --muted:#5a6479; --line:#d3dae7;
+  --tag:#ffb020; --tag-ink:#2a1a00; --deal:#0f9d6b; --deal-soft:#d9f4e9; --warn:#d9480f; --warn-soft:#fde5da;
+  --accent:#2f5bea; --accent-soft:#e1e8fd;
+  --f-display:"Unbounded","Arial Black",system-ui,sans-serif;
+  --f-body:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --r:14px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0c1120; --bg2:#121a30; --surface:#161f37; --ink:#e8ecf6; --muted:#97a2bd; --line:#26304d;
+  --tag:#ffbd3d; --tag-ink:#2a1a00; --deal:#35d39a; --deal-soft:#113a2d; --warn:#ff8a5b; --warn-soft:#3b1f16;
+  --accent:#7d9bff; --accent-soft:#1c2a55; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c1120; --bg2:#121a30; --surface:#161f37; --ink:#e8ecf6; --muted:#97a2bd; --line:#26304d;
+  --tag:#ffbd3d; --tag-ink:#2a1a00; --deal:#35d39a; --deal-soft:#113a2d; --warn:#ff8a5b; --warn-soft:#3b1f16;
+  --accent:#7d9bff; --accent-soft:#1c2a55; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55;
+  background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:22px 22px}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;letter-spacing:-.01em}
+.mono,.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+a{color:var(--accent)}
+
+/* Шапка */
+.hero{padding-block:36px 28px}
+.hero-grid{display:grid;grid-template-columns:1.25fr .9fr;gap:32px;align-items:center}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.hero h1{font-size:clamp(30px,5vw,54px);line-height:1.05;margin-top:10px}
+.hero h1 .tagword{background:var(--tag);color:var(--tag-ink);padding:0 .2em;border-radius:8px;display:inline-block;transform:rotate(-2deg)}
+.lead{font-size:17px;max-width:60ch;color:var(--muted);margin-top:14px}
+.rules{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.rule{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600}
+.rule b{font-family:var(--f-mono);color:var(--deal)}
+.radar{width:100%;max-width:380px;aspect-ratio:1;justify-self:center}
+.radar .sweep{transform-origin:200px 200px;animation:sweep 4s linear infinite}
+.radar .blip{animation:blip 4s ease-out infinite;opacity:.25}
+@keyframes sweep{to{transform:rotate(360deg)}}
+@keyframes blip{0%,100%{opacity:.25}8%{opacity:1}}
+
+/* Панель */
+.panel{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.panel .wrap{padding-block:12px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.search{flex:1 1 280px;min-width:0;display:flex;align-items:center;gap:8px;background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:0 12px}
+.search:focus-within{border-color:var(--accent)}
+.search input{border:0;background:transparent;outline:0;padding:11px 0;width:100%;min-width:0}
+select{background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px}
+.btn{border:0;border-radius:12px;padding:11px 16px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none;transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(1px)}
+.btn-tag{background:var(--tag);color:var(--tag-ink);box-shadow:0 3px 0 color-mix(in srgb,var(--tag) 60%,#000)}
+.btn-ghost{background:var(--surface);border:1.5px solid var(--line);color:var(--ink)}
+.btn-go{background:var(--accent);color:#fff}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+.chip{flex:0 0 auto;border:1.5px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip svg{width:16px;height:16px}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.count{font-size:13px;color:var(--muted)}
+
+/* Рандом */
+.spot{margin-top:22px}
+.spot-card{display:grid;grid-template-columns:auto 1fr auto;gap:20px;align-items:center;background:var(--ink);color:var(--bg);border-radius:20px;padding:22px}
+.spot-card .ico{width:64px;height:64px;border-radius:16px;background:var(--tag);color:var(--tag-ink);display:grid;place-items:center}
+.spot-card .ico svg{width:38px;height:38px}
+.spot-card h3{font-size:clamp(18px,2.6vw,26px)}
+.spot-card p{margin:4px 0 0;opacity:.8}
+.spot-card .num{color:var(--tag)}
+.spot-card.pop{animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.96) rotate(-1deg);opacity:.4}}
+
+/* Сетка ценников */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px;margin-top:22px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:10px;position:relative;transition:transform .18s,box-shadow .18s;animation:rise .35s ease both}
+.card:hover{transform:translateY(-3px);box-shadow:0 10px 26px -14px color-mix(in srgb,var(--ink) 55%,transparent)}
+@keyframes rise{from{transform:translateY(8px);opacity:.3}}
+.card-top{display:flex;gap:10px;align-items:flex-start}
+.card-top .ico{flex:0 0 38px;height:38px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
+.card-top .ico svg{width:22px;height:22px}
+.card h3{font-family:var(--f-body);font-weight:700;font-size:16px;line-height:1.3}
+.niche-name{font-size:12px;color:var(--muted)}
+.prices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pbox{border-radius:10px;padding:8px 10px;background:var(--bg2)}
+.pbox small{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.pbox .num{font-size:16px;font-weight:700}
+.pbox.buy{background:var(--deal-soft)}
+.pbox.buy .num{color:var(--deal)}
+.med-edit{border:0;background:none;padding:0;cursor:pointer;font-family:var(--f-mono);font-weight:700;font-size:16px;text-decoration:underline dotted;text-underline-offset:3px}
+.med-input{width:100%;font-family:var(--f-mono);font-weight:700;font-size:15px;border:1.5px solid var(--accent);border-radius:6px;padding:1px 4px;background:var(--surface)}
+.profit{font-size:13px;color:var(--muted)}
+.profit b{color:var(--ink);font-family:var(--f-mono)}
+.stops{font-size:12px;color:var(--warn)}
+.card .acts{display:flex;gap:8px;margin-top:auto;flex-wrap:wrap}
+.card .acts .btn{padding:9px 12px;font-size:14px}
+.edited{font-size:11px;color:var(--accent)}
+.empty{padding:40px 0;text-align:center;color:var(--muted)}
+
+/* Секции */
+section.block{padding-block:48px 8px}
+.sec-head{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.sec-head h2{font-size:clamp(22px,3vw,32px)}
+.sec-head p{margin:6px 0 0;color:var(--muted);max-width:62ch}
+
+/* Проверка объявления */
+.checker{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;min-width:0}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.field label{font-size:13px;font-weight:700}
+.field input,.field select{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface);width:100%}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:4px 0 12px}
+.checks label{display:flex;gap:8px;align-items:flex-start;font-size:14px;cursor:pointer}
+.checks input{margin-top:4px;accent-color:var(--deal)}
+.checks.red input{accent-color:var(--warn)}
+.ch-title{font-size:13px;font-weight:700;margin-top:6px}
+.verdict{border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:12px}
+.verdict.ok{background:var(--deal-soft)}
+.verdict.mid{background:var(--accent-soft)}
+.verdict.bad{background:var(--warn-soft)}
+.v-mult{font-family:var(--f-display);font-size:48px;line-height:1}
+.verdict.ok .v-mult{color:var(--deal)} .verdict.bad .v-mult{color:var(--warn)} .verdict.mid .v-mult{color:var(--accent)}
+.v-title{font-family:var(--f-display);font-size:20px}
+.meter{height:10px;border-radius:99px;background:color-mix(in srgb,var(--ink) 12%,transparent);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--deal);transition:width .4s}
+.v-list{margin:0;padding-left:18px;font-size:14px}
+
+/* Направления */
+.niches{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.niche{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;display:flex;flex-direction:column;gap:10px}
+.niche-h{display:flex;gap:12px;align-items:center}
+.niche-h .ico{flex:0 0 46px;height:46px;border-radius:12px;background:var(--tag);color:var(--tag-ink);display:grid;place-items:center}
+.niche-h .ico svg{width:26px;height:26px}
+.niche h3{font-size:17px}
+.niche p{margin:0;font-size:14px}
+.kv{display:flex;flex-wrap:wrap;gap:6px}
+.kv span{font-size:12px;background:var(--bg2);border-radius:6px;padding:3px 8px}
+.niche details{font-size:14px}
+.niche summary{cursor:pointer;font-weight:700;color:var(--accent)}
+.niche ul{margin:8px 0 0;padding-left:18px}
+
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;counter-reset:s}
+.how div{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.how div::before{counter-increment:s;content:"Шаг " counter(s);font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.how h3{font-family:var(--f-body);font-size:16px;margin:6px 0}
+.how p{margin:0;font-size:14px;color:var(--muted)}
+.formula{font-family:var(--f-mono);background:var(--ink);color:var(--bg);border-radius:var(--r);padding:16px;margin-top:14px;overflow-x:auto;font-size:14px;white-space:pre}
+footer{padding-block:40px 60px;color:var(--muted);font-size:13px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:20}
+
+@media (max-width:820px){
+  .hero-grid,.checker{grid-template-columns:1fr}
+  .radar{max-width:220px;order:-1}
+  .spot-card{grid-template-columns:auto 1fr}
+  .spot-card .acts{grid-column:1/-1}
+}
+@media (max-width:460px){.two,.checks{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+</style>
+
+<header class="hero wrap">
+  <div class="hero-grid">
+    <div>
+      <div class="eyebrow">Перекуп · б/у · до 5 000 ₽</div>
+      <h1>Ищем вещи <span class="tagword">в 1,5–2 раза</span> дешевле рынка б/у</h1>
+      <p class="lead">Десять направлений в одном месте. Сравниваем б/у с б/у, а не с ценой в магазине. Каждая карточка открывает поиск на Авито сразу с нужным потолком цены, свежими объявлениями сверху и подсказками, что проверить у продавца.</p>
+      <div class="rules">
+        <span class="rule">Цена покупки <b>≤ 5 000 ₽</b></span>
+        <span class="rule">Сравнение <b>б/у ↔ б/у</b></span>
+        <span class="rule">Скидка <b>×1,5–×2</b></span>
+        <span class="rule">Только <b>хорошее состояние</b></span>
+      </div>
+    </div>
+    <svg class="radar" viewBox="0 0 400 400" role="img" aria-label="Радар с отметками найденных ценников">
+      <defs>
+        <linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--deal)" stop-opacity="0"/><stop offset="1" stop-color="var(--deal)" stop-opacity=".45"/></linearGradient>
+      </defs>
+      <circle cx="200" cy="200" r="190" fill="var(--surface)" stroke="var(--line)" stroke-width="2"/>
+      <g fill="none" stroke="var(--line)" stroke-width="1.5">
+        <circle cx="200" cy="200" r="140"/><circle cx="200" cy="200" r="90"/><circle cx="200" cy="200" r="40"/>
+        <line x1="10" y1="200" x2="390" y2="200"/><line x1="200" y1="10" x2="200" y2="390"/>
+      </g>
+      <path class="sweep" d="M200 200 L390 200 A190 190 0 0 0 334 66 Z" fill="url(#sw)"/>
+      <g font-family="JetBrains Mono, monospace" font-size="15" font-weight="700">
+        <g class="blip" style="animation-delay:.35s"><rect x="268" y="98" width="78" height="28" rx="6" fill="var(--tag)"/><circle cx="278" cy="112" r="3.5" fill="var(--surface)"/><text x="286" y="117" fill="var(--tag-ink)">2 400</text></g>
+        <g class="blip" style="animation-delay:1.4s"><rect x="70" y="120" width="78" height="28" rx="6" fill="var(--tag)"/><circle cx="80" cy="134" r="3.5" fill="var(--surface)"/><text x="88" y="139" fill="var(--tag-ink)">3 900</text></g>
+        <g class="blip" style="animation-delay:2.3s"><rect x="88" y="262" width="78" height="28" rx="6" fill="var(--tag)"/><circle cx="98" cy="276" r="3.5" fill="var(--surface)"/><text x="106" y="281" fill="var(--tag-ink)">1 500</text></g>
+        <g class="blip" style="animation-delay:3.2s"><rect x="240" y="280" width="78" height="28" rx="6" fill="var(--tag)"/><circle cx="250" cy="294" r="3.5" fill="var(--surface)"/><text x="258" y="299" fill="var(--tag-ink)">4 800</text></g>
+      </g>
+      <circle cx="200" cy="200" r="6" fill="var(--deal)"/>
+    </svg>
+  </div>
+</header>
+
+<div class="panel">
+  <div class="wrap">
+    <div class="row">
+      <label class="search" for="q">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <input id="q" type="search" placeholder="Что ищем? airpods, makita, диски r15, lego…" autocomplete="off">
+      </label>
+      <select id="region" aria-label="Город поиска">
+        <option value="all">Вся Россия</option>
+        <option value="armavir">Армавир</option>
+        <option value="krasnodar">Краснодар</option>
+        <option value="krasnodarskiy_kray">Краснодарский край</option>
+        <option value="rostov-na-donu">Ростов-на-Дону</option>
+        <option value="moskva">Москва</option>
+        <option value="sankt-peterburg">Санкт-Петербург</option>
+      </select>
+      <button class="btn btn-tag" id="rnd" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="16" cy="16" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg>
+        Рандом
+      </button>
+      <button class="btn btn-ghost" id="shuffle" type="button">Перемешать</button>
+    </div>
+    <div class="chips" id="chips" role="toolbar" aria-label="Направления"></div>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="spot" id="spot" hidden></div>
+  <div class="row" style="margin-top:18px;justify-content:space-between">
+    <span class="count" id="count"></span>
+    <span class="count">Цена «рынок б/у» — ориентир. Нажмите на неё, чтобы поправить под свой город.</span>
+  </div>
+  <div class="grid" id="grid"></div>
+
+  <section class="block" id="check">
+    <div class="sec-head">
+      <div>
+        <h2>Проверить объявление</h2>
+        <p>Нашли вариант? Введите цену и отметьте, что видно в объявлении. Радар скажет, во сколько раз это дешевле рынка б/у и стоит ли ехать.</p>
+      </div>
+    </div>
+    <div class="checker">
+      <form class="box" id="cform" autocomplete="off">
+        <div class="field">
+          <label for="cmodel">Модель из базы</label>
+          <select id="cmodel"></select>
+        </div>
+        <div class="two">
+          <div class="field">
+            <label for="cmed">Рынок б/у, ₽</label>
+            <input id="cmed" type="number" min="0" step="50" inputmode="numeric">
+          </div>
+          <div class="field">
+            <label for="cprice">Цена в объявлении, ₽</label>
+            <input id="cprice" type="number" min="0" step="50" inputmode="numeric" value="2900">
+          </div>
+        </div>
+        <div class="ch-title">Состояние (что видно в объявлении)</div>
+        <div class="checks" id="good">
+          <label><input type="checkbox" id="g1" checked> Свои живые фото, не из интернета</label>
+          <label><input type="checkbox" id="g2" checked> Без сколов, трещин, ремонта</label>
+          <label><input type="checkbox" id="g3" checked> Всё работает, можно проверить</label>
+          <label><input type="checkbox" id="g4"> Есть коробка, чек или комплект</label>
+          <label><input type="checkbox" id="g5" checked> У продавца есть отзывы</label>
+          <label><input type="checkbox" id="g6" checked> Личная встреча или Авито Доставка</label>
+        </div>
+        <div class="ch-title">Тревожные признаки</div>
+        <div class="checks red" id="bad">
+          <label><input type="checkbox" id="b1"> Просит предоплату или кидает ссылку</label>
+          <label><input type="checkbox" id="b2"> Аккаунт создан недавно</label>
+          <label><input type="checkbox" id="b3"> «На запчасти», «не включается», «торг»</label>
+          <label><input type="checkbox" id="b4"> Уводит в мессенджер</label>
+        </div>
+      </form>
+      <div class="verdict" id="verdict" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="block" id="how">
+    <div class="sec-head"><div><h2>Как радар считает выгоду</h2>
+      <p>Новая вещь почти всегда стоит вдвое дороже б/у, поэтому сравнение с магазином ничего не даёт. Мы берём среднюю цену таких же б/у вещей в хорошем состоянии и ищем то, что продают сильно ниже неё.</p></div></div>
+    <div class="how">
+      <div><h3>Рынок б/у</h3><p>Средняя цена живых объявлений той же модели в хорошем состоянии, без битых и «на запчасти».</p></div>
+      <div><h3>Окно покупки</h3><p>Берём от половины до двух третей рынка. Выше уже не находка, ниже почти всегда подвох.</p></div>
+      <div><h3>Потолок 5 000 ₽</h3><p>Окно обрезается до 5 000 ₽. Карточки, где даже половина рынка дороже, в базу не попадают.</p></div>
+      <div><h3>Фильтр мусора</h3><p>Нижняя граница поиска ставится на 30% рынка, чтобы отсечь чехлы, коробки, запчасти и разводы.</p></div>
+    </div>
+    <div class="formula">окно покупки = от рынок_бу ÷ 2  до  min(рынок_бу ÷ 1,5 ; 5 000)
+поиск на Авито: цена от рынок_бу × 0,3 до верха окна, сначала новые
+навар ≈ рынок_бу − цена покупки (без учёта комиссии и дороги)</div>
+  </section>
+
+  <section class="block" id="niches">
+    <div class="sec-head"><div><h2>10 направлений</h2>
+      <p>Что ищем, почему там бывают находки, как быстро уходит товар и на чём легко попасть.</p></div></div>
+    <div class="niches" id="nicheList"></div>
+  </section>
+</main>
+
+<footer class="wrap">
+  Радар не скачивает объявления сам: он собирает правильный поиск и открывает Авито или Юлу у вас в браузере. Цены рынка б/у — ориентиры на декабрь 2026, поправьте их под свой город (правки хранятся только в этом браузере). Перед покупкой проверяйте вещь вживую и не переводите предоплату.
+</footer>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+const ICONS={
+ tech:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>',
+ auto:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="3"/><path d="M12 2.5V9M12 15v6.5M2.5 12H9M15 12h6.5"/></svg>',
+ free:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M2 9h20M12 9v12M12 9c-2-4-6-5-6-2s4 2 6 2c2 0 6 1 6-2s-4-2-6 2"/></svg>',
+ tools:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7h11l2 2v3H3z"/><path d="M16 9h5M7 12l-1.5 9h5L11 12"/></svg>',
+ compare:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M5 21h14M4 7h16"/><path d="M4 7l-2.5 6a3 3 0 0 0 5 0zM20 7l-2.5 6a3 3 0 0 0 5 0z"/></svg>',
+ error:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.4" fill="currentColor"/><path d="M11 13l4 4M15 13l-4 4"/></svg>',
+ wear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 17v-6l5-1 3 3c3 1 7 1 10 3 1 .7 1 2 1 3H3a1 1 0 0 1-1-2z"/><path d="M9 12l1-2M12 13.5l1-2"/></svg>',
+ retro:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="10" width="18" height="10" rx="1.5"/><rect x="5.5" y="6.5" width="5" height="3.5" rx="1"/><rect x="13.5" y="6.5" width="5" height="3.5" rx="1"/></svg>',
+ kids:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h3l2 9h10l2-6H7.5"/><circle cx="9" cy="19" r="2"/><circle cx="17" cy="19" r="2"/></svg>',
+ local:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.6"/></svg>'
+};
+
+const NICHES=[
+ {id:'tech',t:'Телефоны и техника',sell:'1–3 дня',risk:'Подделки AirPods, перепрошитые телефоны, iCloud',
+  d:'Самый ликвидный рынок. Находки появляются, когда человек переезжает, получил новый телефон в подарок или просто хочет продать быстро. Сравниваем только с такой же моделью б/у, без разницы с магазином.',
+  c:['IMEI и серийник совпадают с коробкой','Аккумулятор от 80%, без вздутия','Нет привязки iCloud или Google','Face ID, камеры, динамики и зарядка работают','AirPods: проверить оригинальность по серийнику на сайте Apple']},
+ {id:'auto',t:'Автозапчасти и колёса',sell:'2–7 дней',risk:'Варёные диски, грыжи на шинах, старый год шин',
+  d:'После продажи машины или смены колёс люди отдают диски, резину и электронику за бесценок, лишь бы не держать в гараже. Ищем по радиусу и разболтовке, хорошо уходят популярные размеры R15–R16.',
+  c:['Диски: без трещин, варки и восьмёрки','Шины: протектор от 5 мм, год выпуска не старше 5 лет','Нет грыж и порезов на боковине','Электроника: проверить при продавце от прикуривателя']},
+ {id:'free',t:'Даром и почти даром',sell:'3–10 дней',risk:'Мебель с клопами, вывоз своими силами',
+  d:'Раздел «Отдам даром» и вещи до 500 ₽. Люди отдают целую мебель и остатки стройматериалов при переезде и ремонте. Зарабатываем на том, что забираем, слегка приводим в порядок и выставляем по цене рынка б/у.',
+  c:['Мебель: без запаха, следов животных и клопов','Фурнитура и механизм дивана целые','Остатки стройки: одна партия, без сколов','Сразу посчитать вывоз: машина, грузчик, этаж']},
+ {id:'tools',t:'Инструмент',sell:'1–4 дня',risk:'Китайские копии Makita, убитые щётки и аккумуляторы',
+  d:'Makita, Bosch, DeWalt держат цену и уходят за пару дней. Продают после ремонта, наследства или переезда. Отдельная тема: оригинальные аккумуляторы, их часто отдают дешевле реальной стоимости.',
+  c:['Запустить на всех режимах, без искр и запаха гари','Нет люфта патрона и редуктора','Аккумулятор держит нагрузку, а не только горит индикатор','Сверить шильдик: страна и серийный номер, без кривых шрифтов']},
+ {id:'compare',t:'Разница городов и площадок',sell:'2–5 дней',risk:'Доставка съедает навар, долгий возврат',
+  d:'Одна и та же б/у модель в Москве и Петербурге часто стоит дешевле, чем в регионах, а на Юле дешевле, чем на Авито. Покупаем там, где дешевле, через Авито Доставку, и продаём у себя. Карточки открывают поиск сразу в двух местах.',
+  c:['Только Авито Доставка с проверкой при получении','Учесть доставку 300–600 ₽ в навар','Сравнить цену той же модели в своём городе','Попросить видео включения перед оплатой']},
+ {id:'error',t:'Ошибки в цене и описании',sell:'1–2 дня',risk:'Под видом ошибки часто прячется развод',
+  d:'Продавец не знает, что у него: пишет «наушники Apple» вместо AirPods Pro, «планшет» вместо конкретного iPad, ставит цену с лишним или потерянным нулём. Такие объявления живут недолго, поэтому радар сортирует по новизне.',
+  c:['Определить точную модель по фото и маркировке','Цена ниже трети рынка: сначала проверить продавца','Не обсуждать ценность вещи с продавцом до сделки','Забирать быстро, лично']},
+ {id:'wear',t:'Брендовая одежда и кроссовки',sell:'3–10 дней',risk:'Реплики, размерная сетка',
+  d:'Nike, New Balance, The North Face, Carhartt. Продают после одного сезона или если не подошёл размер. Ищем вещи в хорошем состоянии и популярных размерах, с бирками или чеком в приоритете.',
+  c:['Бирки, швы, этикетки внутри, код модели','Подошва без сильного стёсывания','Без пятен, катышков и запаха','Ходовые размеры: обувь 40–44, одежда M–L']},
+ {id:'retro',t:'Lego, коллекционное, винтаж',sell:'5–20 дней',risk:'Неполные наборы, неработающая техника',
+  d:'Многие не знают реальную цену старых вещей: плёночных фотоаппаратов, советских объективов, Dendy и Sega, кассетных плееров, наборов Lego. Продают «с антресоли» по цене хлама.',
+  c:['Lego: комплектность по номеру набора и инструкции','Объективы: без грибка и плесени, диафрагма сухая','Плёнка: затвор срабатывает на всех выдержках','Приставки: картриджи и джойстики в комплекте']},
+ {id:'kids',t:'Детские вещи',sell:'2–6 дней',risk:'Автокресла после ДТП, сломанные механизмы колясок',
+  d:'Дети растут быстро, поэтому коляски, автокресла и стульчики продают почти новыми. Спрос стабильный круглый год, мамы покупают быстро.',
+  c:['Автокресло: не было в ДТП, ремни и замки целые','Коляска: складывается, колёса без люфта','Ткани без пятен, можно снять и постирать','Срок годности автокресла по наклейке']},
+ {id:'local',t:'Локальный радар',sell:'3–7 дней',risk:'Крупная техника без проверки, вывоз',
+  d:'Крупные вещи, которые неудобно отправлять: холодильники, стиральные машины, телевизоры, велосипеды. В своём городе их продают дешевле, потому что покупатель должен приехать сам. Выберите город в панели сверху.',
+  c:['Включить при продавце: холод, отжим, картинка','Посмотреть год выпуска на шильдике','Нет ржавчины и следов протечек','Посчитать вывоз заранее']}
+];
+
+/* [направление, название, поисковый запрос, рынок б/у ₽ (хорошее состояние), стоп-слова, особый потолок ₽] */
+const RAW=[
+ ['tech','iPhone 8 64 ГБ','iphone 8 64',6500,'icloud, разбит, на запчасти'],
+ ['tech','AirPods 2 (оригинал)','airpods 2 оригинал',4500,'копия, люкс, 1:1'],
+ ['tech','AirPods Pro 1-го поколения','airpods pro',7000,'копия, реплика, хрипит'],
+ ['tech','JBL Flip 5','jbl flip 5',4500,'копия, не заряжается'],
+ ['tech','Redmi Note 10','redmi note 10',5500,'разбит, mi-аккаунт'],
+ ['tech','Samsung Galaxy A32','samsung a32',6500,'разбит экран, frp'],
+ ['tech','Apple Watch Series 3 42 мм','apple watch 3 42',4500,'icloud, блокировка'],
+ ['tech','DualShock 4 (оригинал)','dualshock 4 оригинал',2500,'дрифт, копия'],
+ ['tech','Kindle Paperwhite','kindle paperwhite',4000,'битые пиксели'],
+ ['auto','Литые диски R15 4×100 комплект','литые диски r15 4x100',8000,'варёные, восьмёрка, 1 шт'],
+ ['auto','Штампы R15 комплект','штампованные диски r15',4000,'ржавые, 2 шт'],
+ ['auto','Зимняя резина R15 комплект','зимняя резина r15 комплект',9000,'грыжа, 2015, 2 шт'],
+ ['auto','Магнитола Android 2DIN 9"','магнитола android 9 дюймов',4500,'не включается'],
+ ['auto','Регистратор 70mai','70mai регистратор',2500,'без карты, не пишет'],
+ ['auto','Автокомпрессор Berkut','компрессор беркут',2500,'не качает'],
+ ['auto','Пусковое устройство (бустер)','пусковое устройство бустер',3000,'не держит заряд'],
+ ['auto','Сабвуфер в корпусе','сабвуфер в корпусе',4000,'хрипит, порван'],
+ ['free','Диван-книжка','диван',6000,'клопы, рваный',500],
+ ['free','Шкаф-купе','шкаф купе',5000,'разобран без фурнитуры',500],
+ ['free','Компьютерное кресло','компьютерное кресло',3000,'сломан газлифт',500],
+ ['free','Комод','комод',3000,'разбухший',500],
+ ['free','Обеденный стол','обеденный стол',3000,'шатается',300],
+ ['free','Ламинат остатки (за упаковку)','ламинат остатки',700,'вскрытый, разные партии',300],
+ ['free','Плитка остатки (за м²)','плитка остатки',600,'битая, разные партии',200],
+ ['tools','Шуруповёрт Makita DF331','makita df331',5500,'копия, без аккумулятора'],
+ ['tools','Шуруповёрт DeWalt DCD771','dewalt dcd771',5500,'копия, китай'],
+ ['tools','Перфоратор Makita HR2470','makita hr2470',6500,'не бьёт, копия'],
+ ['tools','Перфоратор Bosch GBH 2-26','bosch gbh 2-26',7500,'не бьёт, копия'],
+ ['tools','Болгарка Bosch GWS 750','bosch gws 750',3500,'искрит, люфт'],
+ ['tools','Лобзик Makita 4329','makita 4329',3500,'люфт штока'],
+ ['tools','Аккумулятор Makita 18V 3 Ач','аккумулятор makita 18v 3',2500,'копия, не держит'],
+ ['tools','Лазерный уровень ADA Cube','ada cube',3000,'не выставляется'],
+ ['compare','Монитор 24" Full HD','монитор 24 full hd',5000,'полосы, битые пиксели'],
+ ['compare','Xbox 360 Slim','xbox 360 slim',4000,'не читает диски'],
+ ['compare','PlayStation 3 Slim','ps3 slim',5500,'ylod, не читает'],
+ ['compare','Роутер Keenetic','keenetic роутер',1800,'прошит провайдером'],
+ ['compare','Колонка Яндекс Станция Мини','яндекс станция мини',3500,'привязана'],
+ ['compare','Пылесос Xiaomi вертикальный','пылесос xiaomi вертикальный',6000,'не держит заряд'],
+ ['error','iPad 6 (2018) 32 ГБ','ipad 2018 32',9000,'icloud, разбит'],
+ ['error','Apple Pencil 1','apple pencil 1',3500,'копия'],
+ ['error','Зарядка MacBook 61W (оригинал)','зарядка macbook оригинал',2500,'копия, китай'],
+ ['error','Мышь Logitech MX Master 3','logitech mx master 3',5000,'даблклик'],
+ ['error','Samsung Galaxy Buds Pro','galaxy buds pro',5000,'копия, один наушник'],
+ ['error','Powerbank Xiaomi 20000','xiaomi powerbank 20000',1500,'вздут'],
+ ['wear','Nike Air Force 1','nike air force 1',4000,'реплика, люкс'],
+ ['wear','New Balance 574','new balance 574',3500,'реплика'],
+ ['wear','Adidas Samba','adidas samba',5000,'реплика'],
+ ['wear','Пуховик The North Face 700','the north face 700',9000,'реплика, люкс'],
+ ['wear','Куртка Carhartt WIP','carhartt wip куртка',6000,'реплика'],
+ ['wear','Ботинки Timberland','timberland ботинки',6000,'реплика'],
+ ['wear','Джинсы Levi\'s 501','levis 501',2000,'реплика'],
+ ['wear','Куртка Columbia','columbia куртка',4000,'порвана'],
+ ['retro','Lego Technic набор','lego technic',5000,'неполный, без инструкции'],
+ ['retro','Lego россыпью (за кг)','lego россыпью кг',1500,'аналог, lepin'],
+ ['retro','Объектив Гелиос-44-2','гелиос 44-2',2000,'грибок, плесень'],
+ ['retro','Зенит-Е с объективом','зенит е гелиос',2500,'затвор не взводится'],
+ ['retro','Polaroid 636','polaroid 636',3500,'не срабатывает'],
+ ['retro','Sega Mega Drive 2','sega mega drive 2',4000,'китай, клон'],
+ ['retro','Кассетный плеер Sony Walkman','sony walkman кассетный',5000,'не крутит, пассик'],
+ ['retro','Olympus Trip 35','olympus trip 35',6000,'красный флажок, не срабатывает'],
+ ['kids','Автокресло Britax Römer King II','britax romer king 2',6000,'после дтп'],
+ ['kids','Прогулочная коляска Yoya','коляска yoya',7000,'копия, сломан механизм'],
+ ['kids','Стульчик для кормления Happy Baby','стульчик happy baby',4000,'сломан'],
+ ['kids','Беговел Strider','беговел strider',3500,'копия'],
+ ['kids','Самокат Micro Mini','самокат micro mini',2500,'копия'],
+ ['kids','Радионяня Philips Avent','радионяня philips avent',4000,'шумит'],
+ ['kids','Электрокачели','электрокачели',4000,'не качает'],
+ ['local','Холодильник Атлант','холодильник атлант',7000,'не морозит, ржавый'],
+ ['local','Стиральная машина Indesit','стиральная машина indesit',7000,'не отжимает, течёт'],
+ ['local','Телевизор 32" Smart TV','телевизор 32 smart',6000,'полосы, разбит'],
+ ['local','Велосипед Stels','велосипед stels',7000,'гнутая рама'],
+ ['local','Микроволновка','микроволновка',2500,'не греет'],
+ ['local','Швейная машинка Janome','janome швейная',5000,'не шьёт']
+];
+
+const r50=n=>Math.round(n/50)*50;
+const fmt=n=>n.toLocaleString('ru-RU').replace(/,/g,' ')+' ₽';
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let overrides=store.get('radar.med',{});
+
+const ITEMS=RAW.map((r,i)=>({id:i,n:r[0],name:r[1],q:r[2],base:r[3],stop:r[4],cap:r[5]||null}));
+function calc(it){
+  const med=overrides[it.id]||it.base;
+  if(it.cap!=null) return {med,lo:0,hi:it.cap,pmin:0,ok:true};
+  const lo=r50(med/2), hi=Math.min(5000,r50(med/1.5));
+  return {med,lo,hi,pmin:r50(med*0.3),ok:lo<=5000&&hi>=lo};
+}
+const niche=id=>NICHES.find(n=>n.id===id);
+function avito(it,c){
+  const reg=document.getElementById('region').value;
+  const p=new URLSearchParams({q:it.q,pmax:String(c.hi),s:'104'});
+  if(c.pmin) p.set('pmin',String(c.pmin));
+  return 'https://www.avito.ru/'+reg+'?'+p.toString();
+}
+const youla=it=>'https://youla.ru/all?q='+encodeURIComponent(it.q);
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+let filter='all', order=ITEMS.map(i=>i.id);
+const grid=document.getElementById('grid'), q=document.getElementById('q');
+
+function chips(){
+  const el=document.getElementById('chips');
+  const list=[{id:'all',t:'Все направления'}].concat(NICHES);
+  el.innerHTML=list.map(n=>'<button class="chip" type="button" data-n="'+n.id+'" aria-pressed="'+(filter===n.id)+'">'+(ICONS[n.id]||'')+esc(n.t)+'</button>').join('');
+}
+function norm(s){return s.toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9 ]+/g,' ').trim()}
+function card(it){
+  const c=calc(it), N=niche(it.n);
+  const prof=it.cap!=null? 'навар до <b>'+fmt(c.med-0)+'</b> после ремонта и вывоза' : 'навар ≈ <b>'+fmt(c.med-c.hi)+'–'+fmt(c.med-c.lo)+'</b>';
+  const buy=it.cap!=null? 'до '+fmt(c.hi) : fmt(c.lo)+'–'+fmt(c.hi);
+  const extra=it.n==='compare'?'<a class="btn btn-ghost" target="_blank" rel="noopener" href="'+youla(it)+'">Юла</a>':'';
+  return '<article class="card" data-id="'+it.id+'">'+
+   '<div class="card-top"><div class="ico">'+ICONS[it.n]+'</div><div><h3>'+esc(it.name)+'</h3><div class="niche-name">'+esc(N.t)+'</div></div></div>'+
+   '<div class="prices"><div class="pbox"><small>рынок б/у</small><span class="medwrap"><button type="button" class="med-edit" data-edit="'+it.id+'" title="Изменить цену рынка">'+fmt(c.med)+'</button></span>'+(overrides[it.id]?'<div class="edited">ваша цена</div>':'')+'</div>'+
+   '<div class="pbox buy"><small>брать за</small><span class="num">'+buy+'</span></div></div>'+
+   '<div class="profit">'+prof+'</div>'+
+   '<div class="stops">Мимо: '+esc(it.stop)+'</div>'+
+   '<div class="acts"><a class="btn btn-go" target="_blank" rel="noopener" href="'+avito(it,c)+'">Искать на Авито</a>'+extra+
+   '<button class="btn btn-ghost" type="button" data-check="'+it.id+'">Проверить</button></div></article>';
+}
+function render(){
+  const t=norm(q.value);
+  const words=t?t.split(/\s+/):[];
+  const list=order.map(i=>ITEMS[i]).filter(it=>{
+    if(!calc(it).ok) return false;
+    if(filter!=='all'&&it.n!==filter) return false;
+    if(!words.length) return true;
+    const hay=norm(it.name+' '+it.q+' '+niche(it.n).t);
+    return words.every(w=>hay.includes(w));
+  });
+  grid.innerHTML=list.length?list.map(card).join(''):'';
+  document.getElementById('count').textContent=list.length?('Найдено моделей: '+list.length):'';
+  if(!list.length){
+    grid.innerHTML='<div class="empty">В базе такого нет. <a target="_blank" rel="noopener" href="https://www.avito.ru/'+document.getElementById('region').value+'?q='+encodeURIComponent(q.value)+'&pmax=5000&s=104">Искать «'+esc(q.value)+'» на Авито до 5 000 ₽</a>, а потом проверьте цену в блоке «Проверить объявление».</div>';
+  }
+}
+
+function random(){
+  const pool=ITEMS.filter(it=>calc(it).ok&&(filter==='all'||it.n===filter));
+  const it=pool[Math.floor(Math.random()*pool.length)], c=calc(it), N=niche(it.n);
+  const spot=document.getElementById('spot');
+  spot.hidden=false;
+  spot.innerHTML='<div class="spot-card pop"><div class="ico">'+ICONS[it.n]+'</div><div><div class="eyebrow" style="color:inherit;opacity:.7">Случайная находка · '+esc(N.t)+'</div><h3>'+esc(it.name)+'</h3>'+
+   '<p>Рынок б/у <span class="num">'+fmt(c.med)+'</span>, брать <span class="num">'+(it.cap!=null?'до '+fmt(c.hi):fmt(c.lo)+'–'+fmt(c.hi))+'</span>. Проверить: '+esc(N.c[0].toLowerCase())+'.</p></div>'+
+   '<div class="acts row"><a class="btn btn-tag" target="_blank" rel="noopener" href="'+avito(it,c)+'">Открыть на Авито</a><button class="btn btn-ghost" type="button" id="rnd2">Ещё</button></div></div>';
+  document.getElementById('rnd2').onclick=random;
+}
+
+function nicheList(){
+  document.getElementById('nicheList').innerHTML=NICHES.map(n=>{
+    const cnt=ITEMS.filter(i=>i.n===n.id).length;
+    return '<article class="niche"><div class="niche-h"><div class="ico">'+ICONS[n.id]+'</div><h3>'+esc(n.t)+'</h3></div>'+
+     '<p>'+esc(n.d)+'</p><div class="kv"><span>Продаётся за '+esc(n.sell)+'</span><span>Моделей в базе: '+cnt+'</span><span>Риск: '+esc(n.risk)+'</span></div>'+
+     '<details><summary>Что проверить у продавца</summary><ul>'+n.c.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>'+
+     '<button class="btn btn-ghost" type="button" data-go="'+n.id+'">Показать находки</button></article>';
+  }).join('');
+}
+
+/* Проверка объявления */
+const cmodel=document.getElementById('cmodel'), cmed=document.getElementById('cmed'), cprice=document.getElementById('cprice');
+function fillModels(){
+  cmodel.innerHTML='<option value="">Своя вещь (введите рынок б/у)</option>'+NICHES.map(n=>'<optgroup label="'+esc(n.t)+'">'+ITEMS.filter(i=>i.n===n.id).map(i=>'<option value="'+i.id+'">'+esc(i.name)+'</option>').join('')+'</optgroup>').join('');
+}
+function verdict(){
+  const med=+cmed.value||0, price=+cprice.value;
+  const good=[...document.querySelectorAll('#good input')].filter(x=>x.checked).length;
+  const bad=[...document.querySelectorAll('#bad input')].filter(x=>x.checked).length;
+  const v=document.getElementById('verdict');
+  if(!med||!price){v.className='verdict mid';v.innerHTML='<div class="v-title">Введите цену рынка б/у и цену объявления</div>';return}
+  const k=med/price, notes=[];
+  let cls='bad', title='Мимо';
+  if(price>5000){title='Дороже 5 000 ₽'; notes.push('По правилам радара берём только вещи до 5 000 ₽.')}
+  else if(k>=3.3){cls='bad';title='Подозрительно дёшево'; notes.push('Цена ниже трети рынка. Это либо ошибка продавца, либо развод. Только личная встреча с проверкой.')}
+  else if(k>=2){cls='ok';title='Забирать'; notes.push('Скидка вдвое к рынку б/у. Перепродажа по рынку даёт навар около '+fmt(med-price)+'.')}
+  else if(k>=1.5){cls='ok';title='Хорошая находка'; notes.push('Скидка в 1,5 раза и больше. Навар около '+fmt(med-price)+'.')}
+  else if(k>=1.25){cls='mid';title='На грани'; notes.push('Торгуйтесь до '+fmt(Math.min(5000,r50(med/1.5)))+', тогда будет находка.')}
+  else notes.push('Почти рыночная цена, заработать не получится.');
+  if(good<4){ if(cls==='ok')cls='mid'; notes.push('Состояние не подтверждено: отмечено '+good+' из 6. Спросите фото и видео работы.')}
+  if(bad>0){cls='bad'; title=bad>1?'Похоже на развод':'Осторожно'; notes.push('Тревожных признаков: '+bad+'. Не платите заранее, общайтесь только в чате Авито.')}
+  const score=Math.max(0,Math.min(100,Math.round((Math.min(k,2)-1)*100*(good/6)-bad*25)));
+  v.className='verdict '+cls;
+  v.innerHTML='<div class="eyebrow">дешевле рынка б/у</div><div class="v-mult num">×'+k.toFixed(2).replace('.',',')+'</div><div class="v-title">'+title+'</div>'+
+   '<div><div class="eyebrow" style="margin-bottom:6px">Оценка сделки: '+score+' из 100</div><div class="meter"><i style="width:'+score+'%"></i></div></div>'+
+   '<ul class="v-list">'+notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul>';
+}
+function pick(id){
+  cmodel.value=String(id);
+  cmed.value=calc(ITEMS[id]).med;
+  const c=calc(ITEMS[id]);
+  cprice.value=c.cap!=null?c.hi:c.hi;
+  verdict();
+  document.getElementById('check').scrollIntoView({behavior:'smooth'});
+}
+
+function toast(t){const el=document.getElementById('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,1800)}
+
+/* События */
+document.getElementById('chips').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;filter=b.dataset.n;chips();render();store.set('radar.filter',filter)});
+q.addEventListener('input',render);
+document.getElementById('region').addEventListener('change',e=>{store.set('radar.region',e.target.value);render();toast('Город поиска: '+e.target.selectedOptions[0].text)});
+document.getElementById('rnd').addEventListener('click',random);
+document.getElementById('shuffle').addEventListener('click',()=>{for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}render();toast('Перемешано')});
+document.getElementById('nicheList').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;filter=b.dataset.go;chips();render();document.querySelector('.panel').scrollIntoView({behavior:'smooth'})});
+grid.addEventListener('click',e=>{
+  const ch=e.target.closest('[data-check]'); if(ch){pick(+ch.dataset.check);return}
+  const ed=e.target.closest('[data-edit]'); if(!ed)return;
+  const id=+ed.dataset.edit, wrap=ed.parentNode;
+  wrap.innerHTML='<input class="med-input" id="med-'+id+'" type="number" step="50" min="100" value="'+calc(ITEMS[id]).med+'" aria-label="Рынок б/у, ₽">';
+  const inp=wrap.firstChild; inp.focus(); inp.select();
+  const done=()=>{const v=Math.round(+inp.value); if(v>0&&v!==ITEMS[id].base)overrides[id]=v; else delete overrides[id]; store.set('radar.med',overrides); render()};
+  inp.addEventListener('blur',done); inp.addEventListener('keydown',k=>{if(k.key==='Enter')inp.blur(); if(k.key==='Escape'){inp.value=calc(ITEMS[id]).med;inp.blur()}});
+});
+cmodel.addEventListener('change',()=>{if(cmodel.value!=='')cmed.value=calc(ITEMS[+cmodel.value]).med;verdict()});
+document.getElementById('cform').addEventListener('input',verdict);
+document.getElementById('cform').addEventListener('submit',e=>e.preventDefault());
+
+/* Старт */
+filter=store.get('radar.filter','all'); if(filter!=='all'&&!niche(filter))filter='all';
+const reg=store.get('radar.region',null); if(reg){const s=document.getElementById('region'); if([...s.options].some(o=>o.value===reg))s.value=reg}
+chips(); render(); nicheList(); fillModels();
+const start=ITEMS.findIndex(i=>i.name.startsWith('AirPods 2'));
+cmodel.value=String(start); cmed.value=calc(ITEMS[start]).med; verdict();
+random();
+})();
+</script>
