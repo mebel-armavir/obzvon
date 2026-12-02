@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Кому нужен сайт</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Manrope:wght@400;600;700&display=swap">
+<style>
+/* Макет: три шага сверху вниз — найти пост, скопировать текст, написать. Кнопки крупные, под палец. */
+:root{
+  --bg:#f1f4fb; --surface:#ffffff; --ink:#141a2b; --muted:#5b6579; --line:#d6dcea;
+  --vk:#2f6fe4; --vk-soft:#e3ecfd; --ok:#11946a; --ok-soft:#dcf3ea; --tag:#ffb020;
+  --f-display:"Unbounded","Arial Black",system-ui,sans-serif;
+  --f-body:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d1222; --surface:#161e35; --ink:#e9edf7; --muted:#9aa4bd; --line:#273150;
+  --vk:#6f9cff; --vk-soft:#1b2a52; --ok:#3ad39d; --ok-soft:#113a2e; --tag:#ffbd3d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1222; --surface:#161e35; --ink:#e9edf7; --muted:#9aa4bd; --line:#273150;
+  --vk:#6f9cff; --vk-soft:#1b2a52; --ok:#3ad39d; --ok-soft:#113a2e; --tag:#ffbd3d; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5}
+.wrap{max-width:860px;margin:0 auto;padding-block:28px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:28px}
+h1,h2{font-family:var(--f-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1{font-size:clamp(26px,5vw,40px);line-height:1.1}
+h2{font-size:20px;display:flex;align-items:center;gap:10px}
+h2 .n{flex:0 0 32px;height:32px;border-radius:50%;background:var(--tag);color:#2a1a00;display:grid;place-items:center;font-size:15px}
+.lead{color:var(--muted);margin:10px 0 0;max-width:62ch}
+section{display:flex;flex-direction:column;gap:12px}
+.hint{color:var(--muted);font-size:14px;margin:0}
+.btns{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.go{display:flex;align-items:center;gap:10px;background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:14px;text-decoration:none;color:var(--ink);font-weight:700;transition:transform .15s,border-color .15s}
+.go:hover{transform:translateY(-2px);border-color:var(--vk)}
+.go small{display:block;font-weight:600;color:var(--muted);font-size:12px}
+.go .ic{flex:0 0 36px;height:36px;border-radius:10px;background:var(--vk-soft);color:var(--vk);display:grid;place-items:center;font-weight:800;font-size:13px}
+.city{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.city label{font-weight:700;font-size:14px}
+.city input{border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--surface);color:var(--ink);font:inherit;min-width:0;width:200px}
+.tpl{background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.tpl b{font-size:14px}
+.tpl textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;font-size:15px;background:var(--bg);color:var(--ink);resize:vertical}
+.copy{align-self:flex-start;border:0;border-radius:12px;padding:12px 18px;background:var(--ok);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.copy.done{background:var(--ink);color:var(--bg)}
+.rules{background:var(--ok-soft);border-radius:14px;padding:16px}
+.rules ul{margin:6px 0 0;padding-left:20px}
+:focus-visible{outline:3px solid var(--vk);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Кому нужен сайт</h1>
+    <p class="lead">Три шага: открыть свежие посты, где люди просят сделать сайт, скопировать готовый текст и написать человеку. Бесплатно, без бирж и откликов.</p>
+  </header>
+
+  <section>
+    <h2><span class="n">1</span>Найти, кто просит сайт</h2>
+    <p class="hint">Кнопка откроет поиск постов ВКонтакте. Сверху самые свежие. Берите посты за последние сутки и только где человек сам ищет исполнителя, а не предлагает услуги.</p>
+    <div class="city">
+      <label for="city">Город (необязательно):</label>
+      <input id="city" type="text" placeholder="например, Армавир" autocomplete="off">
+    </div>
+    <div class="btns" id="vk"></div>
+    <p class="hint">Ещё бесплатно: <a id="avito" target="_blank" rel="noopener" href="#">вакансии на Авито «создание сайта»</a>. Там пишут через чат Авито, это тоже бесплатно.</p>
+  </section>
+
+  <section>
+    <h2><span class="n">2</span>Скопировать текст</h2>
+    <p class="hint">Поправьте имя и то, что человек просил, если хотите. Короткое живое сообщение получает ответ чаще, чем длинное.</p>
+    <div id="tpls"></div>
+  </section>
+
+  <section>
+    <h2><span class="n">3</span>Написать и ждать ответа</h2>
+    <div class="rules">
+      <b>В посте нажмите на имя автора → «Сообщение», вставьте текст, отправьте.</b>
+      <ul>
+        <li>Если личка закрыта, ответьте комментарием под постом: «Добрый день! Делаю сайты, написал вам, можно в личку?»</li>
+        <li>Пишите только тем, кто сам просил сайт. Тогда это не спам и ВК не блокирует.</li>
+        <li>Не больше 20–30 сообщений в день с одной страницы.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+const PORTFOLIO="https://mebel-armavir.github.io/obzvon/";
+const Q=[
+ ["нужен сайт","самый частый запрос"],
+ ["кто делает сайты","просят посоветовать"],
+ ["ищу разработчика сайта","ищут исполнителя"],
+ ["посоветуйте кто сделает сайт","готовы к рекомендации"],
+ ["сколько стоит сделать сайт","выбирают по цене"],
+ ["нужен лендинг","одностраничный сайт"],
+ ["нужен интернет-магазин","магазины"],
+ ["нужен сайт для бизнеса","малый бизнес"]
+];
+const TPL=[
+ ["Короткое",
+  "Здравствуйте! Увидел ваш пост, что нужен сайт. Делаю сайты для малого бизнеса: красиво, с телефоном и кнопками WhatsApp/Telegram, хорошо смотрится на телефоне. Примеры: "+PORTFOLIO+"\nМогу бесплатно сделать демо под ваш бизнес, чтобы вы посмотрели до оплаты. Интересно?"],
+ ["Если просили посоветовать",
+  "Добрый день! Вы спрашивали, кто делает сайты, я как раз этим занимаюсь. Вот мои работы: "+PORTFOLIO+"\nРасскажите в двух словах, какой у вас бизнес, и я сделаю бесплатное демо, чтобы было понятно, как будет выглядеть."],
+ ["Если спрашивали цену",
+  "Здравствуйте! Видел ваш вопрос про стоимость сайта. Сайт для малого бизнеса делаю от 4 990 ₽: несколько страниц, калькулятор цен, форма заявки, кнопки звонка и мессенджеров. Примеры: "+PORTFOLIO+"\nМогу сначала бесплатно показать демо под вас."]
+];
+const city=document.getElementById('city');
+try{city.value=localStorage.getItem('zayavki.city')||''}catch(e){}
+function render(){
+  const c=city.value.trim();
+  document.getElementById('vk').innerHTML=Q.map(([q,s])=>{
+    const full=c?q+' '+c:q;
+    return '<a class="go" target="_blank" rel="noopener" href="https://vk.com/search/statuses?q='+encodeURIComponent(full)+'"><span class="ic">VK</span><span>«'+full.replace(/</g,'&lt;')+'»<small>'+s+'</small></span></a>';
+  }).join('');
+  document.getElementById('avito').href='https://www.avito.ru/all/vakansii?q='+encodeURIComponent('создание сайта'+(c?' '+c:''))+'&s=104';
+}
+city.addEventListener('input',()=>{try{localStorage.setItem('zayavki.city',city.value)}catch(e){};render()});
+document.getElementById('tpls').innerHTML=TPL.map(([t,x],i)=>'<div class="tpl" style="margin-bottom:12px"><b>'+t+'</b><textarea id="t'+i+'" aria-label="'+t+'">'+x+'</textarea><button class="copy" type="button" data-i="'+i+'">Скопировать</button></div>').join('');
+document.getElementById('tpls').addEventListener('click',e=>{
+  const b=e.target.closest('.copy');if(!b)return;
+  const ta=document.getElementById('t'+b.dataset.i);
+  const ok=()=>{b.textContent='Скопировано';b.classList.add('done');setTimeout(()=>{b.textContent='Скопировать';b.classList.remove('done')},1600)};
+  try{navigator.clipboard.writeText(ta.value).then(ok,()=>{ta.select();document.execCommand('copy');ok()})}catch(err){ta.select();document.execCommand('copy');ok()}
+});
+render();
+})();
+</script>
+</body>
+</html>
