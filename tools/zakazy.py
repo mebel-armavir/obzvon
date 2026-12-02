@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Агент «Заказы на сайты»: ищет свежие (не старше 24 часов) заказы, где люди сами просят сделать сайт за деньги.
 
-Источники: FL.ru (RSS категорий «Сайты» и «Дизайн»), Kwork (биржа, категория «Создание сайта»),
-открытые Telegram-каналы из списка TG_CHANNELS.
+Только источники, где написать заказчику можно бесплатно: Kwork (категория «Создание сайта»),
+Freelance.ru (лента заданий), открытые Telegram-каналы из списка TG_CHANNELS.
+FL.ru (отклики там платные) — только с флагом --fl.
 
 Запуск:  python3 tools/zakazy.py            — отчёт за последние 24 часа
          python3 tools/zakazy.py --new      — только то, чего ещё не было в прошлых запусках
+         python3 tools/zakazy.py --fl       — добавить FL.ru (платные отклики)
 Отчёт пишется в zakazy/<дата-время>.md (папка в .gitignore: там чужие заказы и контакты,
 в публичный репозиторий их не кладём). Учёт показанных заказов — zakazy/seen.json.
 """
@@ -42,7 +44,7 @@ SKIP = re.compile(
     r"\bseo\b|сео\b|продвижени|директ|контекстн|таргет|smm|копирайт|рерайт|статьи для сайта|наполнени|"
     r"карточ[ек]+ товар|парсинг|парсер|html[-‐‑ ]?письм|e-?mail|рассылк|вакансия|в штат|полный день|"
     r"\bjava\b|1с\b|1c\b|мобильн[а-я]* приложен|android|ios|telegram[- ]бот|телеграм[- ]бот|бот для|"
-    r"отзыв|накрут|ищу работу|сделаю сайт|предлагаю услуги|мое портфолио|моё портфолио",
+    r"отзыв|накрут|без опыта|помощник по|регистрация на сайте|аудит|мониторинг|ищу работу|сделаю сайт|предлагаю услуги|мое портфолио|моё портфолио",
     re.I,
 )
 PHONE = re.compile(r"(?:\+7|8)[\s(-]*9\d{2}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}")
@@ -123,6 +125,41 @@ def kwork():
     return items
 
 
+def freelance_ru():
+    items = []
+    for page in (1, 2, 3, 4):
+        h = get(f"https://freelance.ru/task?page={page}")
+        cards = re.findall(r'<article class="task-card.*?</article>', h, re.S)
+        if not cards:
+            break
+        oldest = None
+        for a in cards:
+            t = re.search(r'title-link" href="([^"]+)" title="([^"]*)"', a)
+            d = re.search(r'foot-item" title="(\d\d\.\d\d\.\d{4} \d\d:\d\d)"', a)
+            if not (t and d):
+                continue
+            at = datetime.strptime(d.group(1), "%d.%m.%Y %H:%M").replace(tzinfo=MSK)
+            oldest = at
+            cat = re.search(r'task-chip--cat">(.*?)<', a)
+            desc = re.search(r'task-card__desc">(.*?)</p>', a, re.S)
+            bud = re.search(r'task-card__budget">\s*<span class="bold">([^<]+)<', a)
+            digits = re.sub(r"\D", "", html.unescape(bud.group(1))) if bud else ""
+            items.append({
+                "src": "Freelance.ru",
+                "id": "frl:" + t.group(1),
+                "title": clean(t.group(2)),
+                "budget": int(digits) if digits else None,
+                "text": clean(desc.group(1)) if desc else "",
+                "cat": clean(cat.group(1)) if cat else "",
+                "url": "https://freelance.ru" + t.group(1),
+                "at": at,
+                "who": "",
+            })
+        if oldest and datetime.now(timezone.utc) - oldest > MAX_AGE:
+            break
+    return items
+
+
 def telegram():
     items = []
     for ch in TG_CHANNELS:
@@ -150,14 +187,21 @@ def telegram():
 
 # ---------- отбор и отчёт ----------
 
+MAKE = re.compile(r"(созда|разработ|сделать|сделайте|нужен|нужна|требуется|под ключ|с нуля|новый сайт|редизайн)[^.!?\n]{0,40}"
+                  r"(сайт|лендинг|интернет[- ]магазин)|сайт[^.!?\n]{0,20}под ключ", re.I)
+
+
 def is_site_order(it):
-    head = it["title"] + " " + it["cat"]
-    body = it["title"] + " " + it["text"][:600]
-    if it["src"] == "Kwork":
-        return not SKIP.search(it["title"])
-    if it["src"] == "FL.ru" and it["cat"].startswith("Сайты"):
-        return not SKIP.search(head)
-    return bool(WANT.search(body)) and not SKIP.search(head)
+    title = it["title"]
+    make = bool(MAKE.search(title))
+    if SKIP.search(title + " " + it["cat"]) and not make:
+        return False
+    if it["src"] in ("Kwork", "FL.ru") and (it["cat"].startswith("Сайты") or it["cat"] == "Создание сайта"):
+        return True
+    if it["src"] == "Freelance.ru":
+        return it["cat"].startswith("Веб-разработка") and bool(WANT.search(title)) or make
+    # Telegram и прочее: явная просьба сделать сайт в первых строках
+    return bool(MAKE.search(title + " " + it["text"][:300]))
 
 
 def contacts(it):
@@ -190,7 +234,10 @@ def main():
         seen = set()
 
     all_items, errors = [], []
-    for name, fn in (("FL.ru", fl_ru), ("Kwork", kwork), ("Telegram", telegram)):
+    sources = [("Kwork", kwork), ("Freelance.ru", freelance_ru), ("Telegram", telegram)]
+    if "--fl" in sys.argv:
+        sources.append(("FL.ru", fl_ru))
+    for name, fn in sources:
         try:
             all_items += fn()
         except Exception as e:  # один источник упал — остальные работают
