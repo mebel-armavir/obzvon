@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Дизайнерский диван 3D</title>
+<style>
+  :root{--bg:#d9d3ca;--ink:#2b2621;--panel:rgba(255,255,255,.72);--line:rgba(43,38,33,.14)}
+  @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#1d1b19;--ink:#f1ece6;--panel:rgba(30,28,26,.72);--line:rgba(241,236,230,.16)}}
+  :root[data-theme="dark"]{--bg:#1d1b19;--ink:#f1ece6;--panel:rgba(30,28,26,.72);--line:rgba(241,236,230,.16)}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  canvas{position:fixed;inset:0;display:block;width:100vw;height:100vh;touch-action:none}
+  .hud{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;gap:8px;flex-wrap:wrap;align-items:center;pointer-events:none}
+  .hud>*{pointer-events:auto}
+  .chip{background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--ink)}
+  button.chip{cursor:pointer;font:inherit}
+  button.chip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  button.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+  .sw{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-2px;margin-right:6px;border:1px solid var(--line)}
+  #prog{font-variant-numeric:tabular-nums}
+  body.offline .hud{display:none}
+</style>
+</head>
+<body>
+<div class="hud">
+  <span class="chip" id="prog">Рендер…</span>
+  <button class="chip" id="view34">Вид 3/4</button>
+</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const Q = new URLSearchParams(location.search);
+const OFFLINE = Q.has('w');
+if (OFFLINE) document.body.classList.add('offline');
+const MAX_FRAMES = +(Q.get('frames') || (OFFLINE ? 48 : 64));
+const TEX = OFFLINE ? 1024 : 1024;
+
+/* ---------------- noise ---------------- */
+function hash(x, y, z, s) {
+  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(z | 0, 1440662683) ^ Math.imul(s | 0, 2246822519);
+  h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+const sm = t => t * t * (3 - 2 * t);
+const mod = (a, n) => ((a % n) + n) % n;
+// periodic 2D value noise (px, py periods in lattice units; 0 = not periodic)
+function vn2(x, y, s, px = 0, py = 0) {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = sm(x - xi), fy = sm(y - yi);
+  const X0 = px ? mod(xi, px) : xi, X1 = px ? mod(xi + 1, px) : xi + 1;
+  const Y0 = py ? mod(yi, py) : yi, Y1 = py ? mod(yi + 1, py) : yi + 1;
+  const a = hash(X0, Y0, 0, s), b = hash(X1, Y0, 0, s), c = hash(X0, Y1, 0, s), d = hash(X1, Y1, 0, s);
+  return (a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy) * 2 - 1;
+}
+function vn3(x, y, z, s) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const fx = sm(x - xi), fy = sm(y - yi), fz = sm(z - zi);
+  let r = 0;
+  for (let k = 0; k < 8; k++) {
+    const dx = k & 1, dy = (k >> 1) & 1, dz = (k >> 2) & 1;
+    r += hash(xi + dx, yi + dy, zi + dz, s) * (dx ? fx : 1 - fx) * (dy ? fy : 1 - fy) * (dz ? fz : 1 - fz);
+  }
+  return r * 2 - 1;
+}
+function fbm3(x, y, z, s, o = 4) { let a = 0.5, f = 1, r = 0; for (let i = 0; i < o; i++) { r += a * vn3(x * f, y * f, z * f, s + i * 17); f *= 2.03; a *= 0.5; } return r; }
+function fbm2p(x, y, s, p, o = 4) { let a = 0.5, f = 1, r = 0; for (let i = 0; i < o; i++) { r += a * vn2(x * f, y * f, s + i * 31, p * f, p * f); f *= 2; a *= 0.5; } return r; }
+
+/* ---------------- texture helpers ---------------- */
+let maxAniso = 8;
+function dataTex(arr, S, srgb) {
+  const t = new THREE.DataTexture(arr, S, S, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.anisotropy = maxAniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true; return t;
+}
+function normalFromHeight(h, S, strength) {
+  const out = new Uint8ClampedArray(S * S * 4);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const l = h[y * S + mod(x - 1, S)], r = h[y * S + mod(x + 1, S)];
+    const u = h[mod(y - 1, S) * S + x], d = h[mod(y + 1, S) * S + x];
+    let nx = (l - r) * strength, ny = (d - u) * strength, nz = 1;
+    const L = Math.hypot(nx, ny, nz); nx /= L; ny /= L; nz /= L;
+    const i = (y * S + x) * 4;
+    out[i] = (nx * 0.5 + 0.5) * 255; out[i + 1] = (ny * 0.5 + 0.5) * 255; out[i + 2] = (nz * 0.5 + 0.5) * 255; out[i + 3] = 255;
+  }
+  return out;
+}
+
+/* Upholstery weave: 2x2 basket weave ("рогожка") with mélange fibres */
+function makeWeave(seed, S = TEX, N = 48) {
+  const h = new Float32Array(S * S), tone = new Float32Array(S * S);
+  for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
+    const u = px / S * N, v = py / S * N;
+    const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
+    const I = i >> 1, J = j >> 1, warpTop = ((I + J) & 1) === 0;
+    let hh, t, along, across, tid;
+    if (warpTop) {
+      const gv = ((j & 1) + fv) / 2;
+      const prof = Math.sqrt(Math.max(0, 1 - (2 * fu - 1) ** 2));
+      hh = prof * (0.72 + 0.28 * Math.sin(Math.PI * gv)); along = v; across = u; tid = i;
+    } else {
+      const gu = ((i & 1) + fu) / 2;
+      const prof = Math.sqrt(Math.max(0, 1 - (2 * fv - 1) ** 2));
+      hh = prof * (0.72 + 0.28 * Math.sin(Math.PI * gu)); along = u; across = v; tid = 1000 + j;
+    }
+    // fibres: high-freq along the thread direction, stretched
+    const fib = vn2(across * 9, along * 1.5, seed + (warpTop ? 1 : 2), N * 9, N * 1.5);
+    const fib2 = vn2(across * 23, along * 3, seed + (warpTop ? 3 : 4), N * 23, N * 3);
+    const slub = 0.88 + 0.12 * vn2(along * 0.35, tid * 0.0 + (warpTop ? i : j) * 7.31, seed + 9, N * 0.35, 0);
+    hh = hh * slub + 0.10 * fib + 0.05 * fib2;
+    h[py * S + px] = hh;
+    const threadTone = (hash(tid, 3, 5, seed) - 0.5) * 0.10;
+    const mel = vn2(across * 5, along * 0.9, seed + 11, N * 5, N * 0.9);
+    t = threadTone + 0.07 * fib + (mel > 0.35 ? 0.10 : mel < -0.45 ? -0.08 : 0);
+    tone[py * S + px] = t;
+  }
+  const nrm = normalFromHeight(h, S, 2.2);
+  const col = new Uint8ClampedArray(S * S * 4), rgh = new Uint8ClampedArray(S * S * 4);
+  for (let k = 0; k < S * S; k++) {
+    const hh = Math.max(0, Math.min(1.2, h[k]));
+    const shade = (0.55 + 0.45 * Math.min(1, hh)) * (1 + tone[k]);
+    const g = Math.max(0, Math.min(255, shade * 235));
+    col[k * 4] = col[k * 4 + 1] = col[k * 4 + 2] = g; col[k * 4 + 3] = 255;
+    const r = 0.80 + 0.18 * (1 - Math.min(1, hh));
+    rgh[k * 4] = rgh[k * 4 + 1] = rgh[k * 4 + 2] = r * 255; rgh[k * 4 + 3] = 255;
+  }
+  return { map: dataTex(col, S, true), normalMap: dataTex(nrm, S, false), roughnessMap: dataTex(rgh, S, false) };
+}
+
+/* Velvet: fine pile + soft crushed-pile variation */
+function makeVelvet(seed, S = 512) {
+  const h = new Float32Array(S * S), col = new Uint8ClampedArray(S * S * 4);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const u = x / S, v = y / S;
+    const pile = vn2(u * 256, v * 256, seed, 256, 256) * 0.5 + vn2(u * 128, v * 128, seed + 1, 128, 128) * 0.5;
+    const crush = fbm2p(u * 4, v * 4, seed + 2, 4, 4);
+    h[y * S + x] = pile * 0.3 + crush * 0.35;
+    const c = 232 + crush * 14 + pile * 6;
+    col[(y * S + x) * 4] = col[(y * S + x) * 4 + 1] = col[(y * S + x) * 4 + 2] = Math.max(0, Math.min(255, c)); col[(y * S + x) * 4 + 3] = 255;
+  }
+  return { map: dataTex(col, S, true), normalMap: dataTex(normalFromHeight(h, S, 1.4), S, false) };
+}
+
+/* Loop pile (bouclé pillow / rug) drawn with canvas strokes */
+function makeLoops(seed, S, count, rMin, rMax, lw, blur, strength) {
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, S, S);
+  g.filter = `blur(${blur}px)`; g.lineWidth = lw;
+  let k = 0; const rnd = () => hash(k++, seed, 7, 3);
+  for (let n = 0; n < count; n++) {
+    const x = rnd() * S, y = rnd() * S, r = rMin + rnd() * (rMax - rMin), a = 0.35 + rnd() * 0.5;
+    g.strokeStyle = `rgba(255,255,255,${a})`;
+    for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+      if (x + ox < -rMax * 2 || x + ox > S + rMax * 2 || y + oy < -rMax * 2 || y + oy > S + rMax * 2) continue;
+      g.beginPath(); g.ellipse(x + ox, y + oy, r, r * (0.6 + rnd() * 0.4), rnd() * 3.14, 0, Math.PI * 2); g.stroke();
+    }
+  }
+  const d = g.getImageData(0, 0, S, S).data, h = new Float32Array(S * S);
+  let mx = 0; for (let i = 0; i < S * S; i++) { h[i] = d[i * 4] / 255; mx = Math.max(mx, h[i]); }
+  for (let i = 0; i < S * S; i++) h[i] /= mx || 1;
+  const col = new Uint8ClampedArray(S * S * 4);
+  for (let i = 0; i < S * S; i++) { const v = (0.62 + 0.38 * Math.pow(h[i], 0.7)) * 245; col[i * 4] = col[i * 4 + 1] = col[i * 4 + 2] = v; col[i * 4 + 3] = 255; }
+  return { map: dataTex(col, S, true), normalMap: dataTex(normalFromHeight(h, S, strength), S, false) };
+}
+
+/* Generic noise-based maps (plaster, microcement, travertine, wood) */
+function makeNoiseMaps(seed, S, fn, strength) {
+  const h = new Float32Array(S * S), col = new Uint8ClampedArray(S * S * 4), rg = new Uint8ClampedArray(S * S * 4);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const r = fn(x / S, y / S); const i = y * S + x;
+    h[i] = r.h; const c = Math.max(0, Math.min(255, r.c * 255));
+    col[i * 4] = Math.max(0, Math.min(255, (r.cr ?? r.c) * 255)); col[i * 4 + 1] = Math.max(0, Math.min(255, (r.cg ?? r.c) * 255)); col[i * 4 + 2] = Math.max(0, Math.min(255, (r.cb ?? r.c) * 255)); col[i * 4 + 3] = 255;
+    rg[i * 4] = rg[i * 4 + 1] = rg[i * 4 + 2] = Math.max(0, Math.min(255, r.r * 255)); rg[i * 4 + 3] = 255;
+  }
+  return { map: dataTex(col, S, true), normalMap: dataTex(normalFromHeight(h, S, strength), S, false), roughnessMap: dataTex(rg, S, false) };
+}
+
+/* ---------------- renderer / scene ---------------- */
+const W = OFFLINE ? +Q.get('w') : innerWidth, H = OFFLINE ? +Q.get('h') : innerHeight;
+const DPR = OFFLINE ? 1 : Math.min(devicePixelRatio, 2);
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(DPR); renderer.setSize(W, H, !OFFLINE);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+document.body.prepend(renderer.domElement);
+if (OFFLINE) { renderer.domElement.style.width = W + 'px'; renderer.domElement.style.height = H + 'px'; }
+maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#cfc9c1');
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.2;
+
+const camera = new THREE.PerspectiveCamera(26, W / H, 0.1, 60);
+const HOME = { pos: new THREE.Vector3(-2.8, 1.5, 3.5), target: new THREE.Vector3(-0.02, 0.38, 0.0) };
+camera.position.copy(HOME.pos);
+
+/* ---------------- materials ---------------- */
+const TILE = 0.11;           // metres per weave tile (48 threads → ~2.3 mm yarn)
+const FABRICS = {
+  oat: { color: '#dccfbd', sheen: '#efe6d8' },
+  graphite: { color: '#6a6c6f', sheen: '#b9bcc0' },
+  sage: { color: '#97a490', sheen: '#d8e2d2' },
+  clay: { color: '#c08e72', sheen: '#f0cbb6' },
+};
+const weave = makeWeave(11);
+const fabric = new THREE.MeshPhysicalMaterial({
+  color: FABRICS.oat.color, map: weave.map, normalMap: weave.normalMap, normalScale: new THREE.Vector2(0.85, 0.85),
+  roughnessMap: weave.roughnessMap, roughness: 1, envMapIntensity: 0.8, sheen: 0.4, sheenRoughness: 0.9, sheenColor: new THREE.Color(FABRICS.oat.sheen),
+});
+const vel = makeVelvet(5);
+const velvet = new THREE.MeshPhysicalMaterial({
+  color: '#9c4f33', map: vel.map, normalMap: vel.normalMap, normalScale: new THREE.Vector2(0.35, 0.35),
+  roughness: 0.95, sheen: 0.5, sheenRoughness: 0.6, sheenColor: new THREE.Color('#f3a37f'),
+});
+const bou = makeLoops(21, 512, 2600, 5, 11, 3.2, 1.2, 5.5);
+const boucle = new THREE.MeshPhysicalMaterial({
+  color: '#ece5d8', map: bou.map, normalMap: bou.normalMap, normalScale: new THREE.Vector2(1.8, 1.8),
+  roughness: 0.98, sheen: 0.3, sheenRoughness: 0.9, sheenColor: new THREE.Color('#ffffff'),
+});
+const woodMaps = makeNoiseMaps(3, 512, (u, v) => {
+  const grain = Math.sin((u * 26 + fbm2p(u * 3, v * 3, 4, 3, 3) * 2.2) * Math.PI * 2) * 0.5 + 0.5;
+  const fine = vn2(u * 180, v * 8, 8, 180, 8);
+  const c = 0.36 + 0.08 * grain + 0.03 * fine;
+  return { h: grain * 0.3 + fine * 0.1, c, cr: c * 1.0, cg: c * 0.72, cb: c * 0.52, r: 0.42 + 0.1 * grain };
+}, 1.2);
+const walnut = new THREE.MeshPhysicalMaterial({ map: woodMaps.map, normalMap: woodMaps.normalMap, roughnessMap: woodMaps.roughnessMap, roughness: 1, clearcoat: 0.35, clearcoatRoughness: 0.35, color: '#7a5a44' });
+const brass = new THREE.MeshPhysicalMaterial({ color: '#c9a36a', metalness: 1, roughness: 0.28 });
+const floorMaps = makeNoiseMaps(41, 1024, (u, v) => {
+  const n = fbm2p(u * 6, v * 6, 12, 6, 5), m = fbm2p(u * 24, v * 24, 13, 24, 3);
+  const c = 0.80 + 0.025 * n + 0.01 * m;
+  return { h: n * 0.3 + m * 0.2, c, cr: c, cg: c * 0.975, cb: c * 0.94, r: 0.42 + 0.14 * n + 0.08 * m };
+}, 0.8);
+for (const k of ['map', 'normalMap', 'roughnessMap']) floorMaps[k].repeat.set(6, 6);
+const floorMat = new THREE.MeshPhysicalMaterial({ ...floorMaps, roughness: 1, normalScale: new THREE.Vector2(0.4, 0.4), clearcoat: 0.12, clearcoatRoughness: 0.5 });
+/* ---------------- upholstered cushion generator ---------------- */
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+function remap(s, half, r, k) { // dense vertices in rounded zones
+  const a = Math.abs(s), inner = half - r;
+  const m = a < 1 - k ? (a / (1 - k)) * inner : inner + ((a - (1 - k)) / k) * r;
+  return Math.sign(s) * m;
+}
+function perimeterRR(dx, dz, qx, qz, ai, ci, r) {
+  const L1 = 2 * ai, L2 = 2 * ci, Qr = r * Math.PI / 2, e = 1e-7;
+  const th = Math.atan2(dz, dx);
+  if (Math.abs(dz) < e && dx > 0) return qz + ci;
+  if (dx > e && dz > e) return L2 + r * th;
+  if (Math.abs(dx) < e && dz > 0) return L2 + Qr + (ai - qx);
+  if (dx < -e && dz > e) return L2 + Qr + L1 + r * (th - Math.PI / 2);
+  if (Math.abs(dz) < e && dx < 0) return L2 + 2 * Qr + L1 + (ci - qz);
+  if (dx < -e && dz < -e) return 2 * L2 + 2 * Qr + L1 + r * (th + Math.PI);
+  if (Math.abs(dx) < e && dz < 0) return 2 * L2 + 3 * Qr + L1 + (qx + ai);
+  return 2 * L2 + 3 * Qr + 2 * L1 + r * (th + Math.PI / 2);
+}
+/**
+ * Boxed cushion with rounded edges, domed panels, bulging boxing strip,
+ * seam wrinkles and welt (piping) along top and bottom perimeters.
+ */
+function makeCushion(o) {
+  const { w, h, d, r, seg = 0.012, k = 0.24, bulge = 0.02, bulgeBottom = 0.3, side = 0.01, wr = 0.0028, noise = 0.0025, seed = 1, dent = 0, welt = true } = o;
+  const A = [w / 2, h / 2, d / 2];
+  const nx = Math.max(8, Math.round(w / seg)), ny = Math.max(8, Math.round(h / seg)), nz = Math.max(8, Math.round(d / seg));
+  let g = new THREE.BoxGeometry(1, 1, 1, nx, ny, nz);
+  g.deleteAttribute('normal'); g.deleteAttribute('uv');
+  g = mergeVertices(g);
+  const pos = g.attributes.position, uv = new Float32Array(pos.count * 2);
+  const ai = A[0] - r, bi = A[1] - r, ci = A[2] - r;
+  const P = new THREE.Vector3(), n = new THREE.Vector3();
+  const displace = (p, n, weltMode = false) => {
+    const wk = weltMode ? 0.2 : 1; // p: base surface point, n: base normal → displaced point
+    const X = p.x / A[0], Y = p.y / A[1], Z = p.z / A[2];
+    const fx = Math.max(0, 1 - X * X), fz = Math.max(0, 1 - Z * Z), fy = Math.max(0, 1 - Y * Y);
+    let s = 0;
+    // domed top / bottom panels
+    const up = n.y > 0 ? n.y * n.y : 0, dn = n.y < 0 ? n.y * n.y : 0;
+    s += bulge * Math.pow(fx * fz, 0.75) * (up + bulgeBottom * dn);
+    // boxing strip bulges outward between the seams
+    const hx = n.x * n.x, hz = n.z * n.z;
+    s += side * fy * (hx * Math.pow(fz, 0.6) + hz * Math.pow(fx, 0.6));
+    // sitting dent near front-centre of the top panel
+    if (dent) s -= dent * up * Math.exp(-(X * X) / 0.25 - ((Z - 0.25) ** 2) / 0.35);
+    // seam wrinkles: fabric gathers perpendicular to the welt
+    const eTop = Math.min(A[0] - Math.abs(p.x), A[2] - Math.abs(p.z));
+    const along = (A[0] - Math.abs(p.x) < A[2] - Math.abs(p.z)) ? p.z : p.x;
+    const lam = 0.055 + 0.03 * (vn3(along * 6, 0, 0, seed) * 0.5 + 0.5);
+    const gate = Math.max(0, vn3(along * 9 + 3, p.y * 2, 1, seed + 5) * 0.8 + 0.35);
+    if (up > 0.25 || dn > 0.25) s += wk * wr * gate * Math.sin(along * Math.PI * 2 / lam + vn3(along * 4, 1, 2, seed + 2) * 3) * Math.exp(-Math.max(0, eTop - r) / 0.05);
+    if (hx + hz > 0.25) {
+      const ey = A[1] - Math.abs(p.y);
+      const al = n.x * n.x > n.z * n.z ? p.z : p.x;
+      const lam2 = 0.04 + 0.025 * (vn3(al * 5, p.y, 4, seed + 7) * 0.5 + 0.5);
+      const g2 = Math.max(0, vn3(al * 8, p.y * 3, 6, seed + 8) * 0.8 + 0.3);
+      s += wk * wr * 0.8 * g2 * Math.sin(al * Math.PI * 2 / lam2) * Math.exp(-Math.max(0, ey - r) / 0.035);
+    }
+    // general softness / irregularity of the filling
+    s += noise * fbm3(p.x * 5, p.y * 5, p.z * 5, seed + 13, 3);
+    return p.clone().addScaledVector(n, s);
+  };
+  for (let i = 0; i < pos.count; i++) {
+    const c = [remap(pos.getX(i) * 2, A[0], r, k), remap(pos.getY(i) * 2, A[1], r, k), remap(pos.getZ(i) * 2, A[2], r, k)];
+    const q = [clamp(c[0], -ai, ai), clamp(c[1], -bi, bi), clamp(c[2], -ci, ci)];
+    n.set(c[0] - q[0], c[1] - q[1], c[2] - q[2]);
+    if (n.lengthSq() < 1e-12) n.set(0, 1, 0); n.normalize();
+    P.set(q[0] + n.x * r, q[1] + n.y * r, q[2] + n.z * r);
+    // UVs: panels use planar XZ, boxing strip wraps around the perimeter
+    if (Math.abs(n.y) > 0.7071) { uv[i * 2] = P.x / TILE; uv[i * 2 + 1] = (n.y > 0 ? P.z : -P.z) / TILE; }
+    else {
+      const hl = Math.hypot(n.x, n.z);
+      const per = perimeterRR(n.x / hl, n.z / hl, q[0], q[2], ai, ci, r);
+      uv[i * 2] = per / TILE; uv[i * 2 + 1] = (q[1] + r * Math.asin(clamp(n.y, -1, 1))) / TILE;
+    }
+    const D = displace(P, n);
+    pos.setXYZ(i, D.x, D.y, D.z);
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  const parts = [new THREE.Mesh(g, o.mat || fabric)];
+  if (welt) {
+    for (const sy of [1, -1]) {
+      const pts = []; const step = 0.006;
+      const edges = [ // straight runs + corner arcs, around the inner rectangle
+        ...run(ai, -ci, ai, ci, 1, 0), ...arc(ai, ci, 0), ...run(ai, ci, -ai, ci, 0, 1), ...arc(-ai, ci, Math.PI / 2),
+        ...run(-ai, ci, -ai, -ci, -1, 0), ...arc(-ai, -ci, Math.PI), ...run(-ai, -ci, ai, -ci, 0, -1), ...arc(ai, -ci, -Math.PI / 2),
+      ];
+      function run(x0, z0, x1, z1, hx, hz) { const L = Math.hypot(x1 - x0, z1 - z0), m = Math.max(1, Math.round(L / step)); const o = []; for (let t = 0; t < m; t++) o.push([x0 + (x1 - x0) * t / m, z0 + (z1 - z0) * t / m, hx, hz]); return o; }
+      function arc(cx, cz, a0) { const m = 10, o = []; for (let t = 0; t < m; t++) { const a = a0 + (t / m) * Math.PI / 2; o.push([cx, cz, Math.cos(a), Math.sin(a)]); } return o; }
+      for (const [qx, qz, hx, hz] of edges) {
+        const nn = new THREE.Vector3(hx * 0.7071, sy * 0.7071, hz * 0.7071);
+        const bp = new THREE.Vector3(qx + nn.x * r, sy * bi + nn.y * r, qz + nn.z * r);
+        const dp = displace(bp, nn, true).addScaledVector(nn, 0.0022);
+        pts.push(dp);
+      }
+      const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal');
+      const tg = new THREE.TubeGeometry(curve, pts.length, 0.0052, 10, true);
+      const tuv = tg.attributes.uv, len = curve.getLength();
+      for (let i = 0; i < tuv.count; i++) tuv.setXY(i, tuv.getX(i) * len / TILE * 1.0, tuv.getY(i) * 0.033 / TILE);
+      parts.push(new THREE.Mesh(tg, o.mat || fabric));
+    }
+  }
+  const grp = new THREE.Group(); parts.forEach(m => { m.castShadow = m.receiveShadow = true; grp.add(m); });
+  return grp;
+}
+
+/* Throw pillow: knife-edge pillow with corner "ears", creases and piping */
+function makePillow(o) {
+  const { size: S, thick: T, mat, seed = 3, N = 90, tile = TILE } = o;
+  const shape = (u, v, sz) => {
+    const x = u * S / 2 * (1 - 0.075 * (1 - v * v));
+    const y = v * S / 2 * (1 - 0.075 * (1 - u * u));
+    let z = T * Math.pow(Math.max(0, (1 - u * u) * (1 - v * v)), 0.42);
+    // corner creases radiating from the four corners
+    let cr = 0;
+    for (const [cu, cv] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const du = cu - u, dv = cv - v, dd = Math.hypot(du, dv);
+      const ang = Math.atan2(dv * cv, du * cu);
+      cr += Math.exp(-dd / 0.45) * Math.sin(ang * 9 + hash(cu + 2, cv + 2, seed, 1) * 6) * Math.min(1, dd * 3);
+    }
+    z += sz * (0.006 * cr * Math.min(1, z / T * 3) + 0.004 * fbm3(u * 2, v * 2, sz, seed, 3));
+    // a soft horizontal fold across the face
+    z -= sz > 0 ? 0.006 * Math.exp(-((v + 0.05 * u) ** 2) / 0.02) * (1 - u * u) : 0;
+    return new THREE.Vector3(x, y, z * sz);
+  };
+  const grp = new THREE.Group();
+  for (const sz of [1, -1]) {
+    const g = new THREE.PlaneGeometry(1, 1, N, N), p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getX(i) * 2, v = p.getY(i) * 2;
+      const q = shape(u, v, sz); p.setXYZ(i, q.x, q.y, q.z);
+      uv.setXY(i, q.x / tile, q.y / tile);
+    }
+    if (sz < 0) g.scale(1, 1, 1), g.index.array.reverse();
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; grp.add(m);
+  }
+  const pts = [], M = 240;
+  for (let i = 0; i < M; i++) {
+    const t = i / M * 4, s = (t % 1) * 2 - 1, side = Math.floor(t);
+    const [u, v] = side === 0 ? [s, -1] : side === 1 ? [1, s] : side === 2 ? [-s, 1] : [-1, -s];
+    pts.push(shape(u, v, 1));
+  }
+  const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), M, 0.0058, 10, true);
+  const tm = new THREE.Mesh(tube, mat); tm.castShadow = true; grp.add(tm);
+  return grp;
+}
+
+/* ---------------- build the sofa ---------------- */
+const sofa = new THREE.Group(); sofa.position.y = 0; scene.add(sofa);
+const WIN = 2.04, DEPTH = 0.95, ARM = 0.2, LEG = 0.13;
+const add = (obj, x, y, z, ry = 0, rx = 0) => { obj.position.set(x, y, z); obj.rotation.set(rx, ry, 0); sofa.add(obj); return obj; };
+// plinth (seat deck)
+add(makeCushion({ w: WIN + 0.02, h: 0.16, d: DEPTH, r: 0.035, bulge: 0.002, side: 0.004, wr: 0.0012, seed: 2 }), 0, LEG + 0.08, 0);
+// back frame
+add(makeCushion({ w: WIN + 0.02, h: 0.54, d: 0.22, r: 0.06, bulge: 0.008, side: 0.006, wr: 0.0015, seed: 3 }), 0, LEG + 0.16 + 0.27, -DEPTH / 2 + 0.11);
+// arms
+for (const sx of [-1, 1]) add(makeCushion({ w: ARM, h: 0.52, d: DEPTH, r: 0.06, bulge: 0.01, side: 0.008, wr: 0.0016, seed: 4 + sx }), sx * (WIN / 2 + ARM / 2), LEG + 0.26, 0);
+// seat cushions
+const SEAT_W = WIN / 3, SEAT_D = 0.77, SEAT_T = 0.18;
+for (let i = 0; i < 3; i++) add(makeCushion({ w: SEAT_W - 0.002, h: SEAT_T, d: SEAT_D, r: 0.05, bulge: 0.028, side: 0.012, wr: 0.0032, dent: 0.012, seed: 10 + i }),
+  (i - 1) * SEAT_W, LEG + 0.16 + SEAT_T / 2, DEPTH / 2 + 0.012 - SEAT_D / 2);
+// back cushions (boxed, leaning back)
+const BACK_H = 0.48, BACK_T = 0.21, TILT = -0.2;
+for (let i = 0; i < 3; i++) {
+  const c = makeCushion({ w: SEAT_W - 0.004, h: BACK_T, d: BACK_H, r: 0.06, bulge: 0.03, bulgeBottom: 0.5, side: 0.013, wr: 0.0034, seed: 20 + i });
+  c.rotation.x = Math.PI / 2; c.position.y = BACK_H / 2;
+  const holder = new THREE.Group(); holder.add(c);
+  add(holder, (i - 1) * SEAT_W, LEG + 0.16 + SEAT_T - 0.018, -0.125, 0, TILT);
+}
+// legs: tapered walnut with brass ferrule, slight splay
+for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+  const leg = new THREE.Group();
+  const prof = []; for (let i = 0; i <= 12; i++) { const t = i / 12; prof.push(new THREE.Vector2(0.0145 + 0.011 * t, 0.018 + t * (LEG - 0.018))); }
+  prof.unshift(new THREE.Vector2(0, 0.018)); prof.push(new THREE.Vector2(0, LEG));
+  const wl = new THREE.Mesh(new THREE.LatheGeometry(prof, 48), walnut);
+  const fer = new THREE.Mesh(new THREE.CylinderGeometry(0.0152, 0.0146, 0.018, 48), brass); fer.position.y = 0.009;
+  [wl, fer].forEach(m => { m.castShadow = m.receiveShadow = true; leg.add(m); });
+  leg.position.set(sx * (WIN / 2 + ARM - 0.075), 0, sz * (DEPTH / 2 - 0.075));
+  leg.rotation.set(-sz * 0.05, 0, sx * 0.05);
+  sofa.add(leg);
+}
+// throw pillows
+const pL = makePillow({ size: 0.5, thick: 0.11, mat: velvet, seed: 4 });
+add(pL, -0.74, 0.0, 0.0); pL.position.set(-0.72, LEG + 0.16 + SEAT_T + 0.255, 0.035); pL.rotation.set(-0.33, 0.24, 0.06);
+const pB = makePillow({ size: 0.44, thick: 0.1, mat: boucle, seed: 8, tile: 0.16 });
+sofa.add(pB); pB.position.set(-0.36, LEG + 0.16 + SEAT_T + 0.225, 0.09); pB.rotation.set(-0.27, 0.12, -0.05);
+const pR = makePillow({ size: 0.5, thick: 0.11, mat: velvet, seed: 12 });
+sofa.add(pR); pR.position.set(0.74, LEG + 0.16 + SEAT_T + 0.255, 0.04); pR.rotation.set(-0.33, -0.22, -0.07);
+
+/* ---------------- 360° studio bowl: floor curving up into walls on every side ---------------- */
+{
+  const prof = [], R0 = 9, Rc = 3;
+  for (let i = 0; i <= 30; i++) prof.push(new THREE.Vector2(R0 * i / 30, 0));
+  for (let i = 1; i <= 32; i++) { const a = i / 32 * Math.PI / 2; prof.push(new THREE.Vector2(R0 + Math.sin(a) * Rc, Rc - Math.cos(a) * Rc)); }
+  for (let i = 1; i <= 10; i++) prof.push(new THREE.Vector2(R0 + Rc, Rc + i * 1.5));
+  const g = new THREE.LatheGeometry(prof, 128);
+  const bowl = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#efebe6', roughness: 1, side: THREE.DoubleSide }));
+  bowl.receiveShadow = true; scene.add(bowl);
+}
+
+/* ---------------- lights ---------------- */
+const key = new THREE.DirectionalLight('#ffeedd', 4.2);
+const KEY_BASE = new THREE.Vector3(-3.6, 3.9, 2.4);
+key.position.copy(KEY_BASE); key.castShadow = true;
+key.shadow.mapSize.set(4096, 4096); key.shadow.bias = -0.00015; key.shadow.normalBias = 0.012;
+Object.assign(key.shadow.camera, { left: -3.2, right: 3.2, top: 3, bottom: -2.2, near: 1, far: 14 });
+scene.add(key, key.target);
+const fill = new THREE.DirectionalLight('#e8efff', 0.3); fill.position.set(4, 2.0, 3.5); scene.add(fill);
+const rim = new THREE.DirectionalLight('#ffffff', 0.7); rim.position.set(1.5, 4, -4); scene.add(rim);
+scene.add(new THREE.HemisphereLight('#fbf7f1', '#b8ab98', 0.12));
+
+/* ---------------- progressive renderer: soft area shadows + AA + GTAO ---------------- */
+const rtOpts = { type: THREE.HalfFloatType, depthBuffer: false };
+let accA, accB, composer, gtao;
+function setupTargets() {
+  const w = Math.floor(W * DPR), h = Math.floor(H * DPR);
+  accA?.dispose(); accB?.dispose();
+  accA = new THREE.WebGLRenderTarget(w, h, rtOpts); accB = new THREE.WebGLRenderTarget(w, h, rtOpts);
+  if (!composer) {
+    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }));
+    composer.renderToScreen = false;
+    composer.addPass(new RenderPass(scene, camera));
+    gtao = new GTAOPass(scene, camera, w, h);
+    gtao.output = GTAOPass.OUTPUT.Default;
+    gtao.blendIntensity = 0.9;
+    gtao.updateGtaoMaterial({ radius: 0.22, distanceExponent: 1.6, thickness: 1.2, scale: 1.0, samples: 16, distanceFallOff: 1 });
+    gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
+    if (!Q.has("noao")) composer.addPass(gtao);
+  }
+  composer.setPixelRatio(1); composer.setSize(w, h);
+}
+setupTargets();
+const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+const accumMat = new THREE.ShaderMaterial({
+  uniforms: { tNew: { value: null }, tOld: { value: null }, alpha: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
+  fragmentShader: 'uniform sampler2D tNew,tOld; uniform float alpha; varying vec2 vUv; void main(){ gl_FragColor = mix(texture2D(tOld,vUv), texture2D(tNew,vUv), alpha); }',
+  depthTest: false, depthWrite: false,
+});
+const displayMat = new THREE.ShaderMaterial({
+  uniforms: { tAcc: { value: null }, exposure: { value: 1.1 }, res: { value: new THREE.Vector2() }, seed: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
+  fragmentShader: `
+    uniform sampler2D tAcc; uniform float exposure, seed; uniform vec2 res; varying vec2 vUv;
+    vec3 RRTAndODTFit(vec3 v){ vec3 a=v*(v+0.0245786)-0.000090537; vec3 b=v*(0.983729*v+0.4329510)+0.238081; return a/b; }
+    vec3 aces(vec3 c){
+      const mat3 i=mat3(0.59719,0.07600,0.02840, 0.35458,0.90834,0.13383, 0.04823,0.01566,0.83777);
+      const mat3 o=mat3(1.60475,-0.10208,-0.00327, -0.53108,1.10813,-0.07276, -0.07367,-0.00605,1.07602);
+      c = i*c; c = RRTAndODTFit(c); c = o*c; return clamp(c,0.,1.);
+    }
+    vec3 toSRGB(vec3 c){ return mix(c*12.92, 1.055*pow(c,vec3(1./2.4))-0.055, step(0.0031308,c)); }
+    float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233))+seed)*43758.5453); }
+    void main(){
+      vec3 c = texture2D(tAcc, vUv).rgb * exposure;
+      c = aces(c);
+      vec2 q = vUv-0.5; q.x *= res.x/res.y;
+      c *= mix(1.0, 0.86, smoothstep(0.35, 1.05, length(q)));
+      c = toSRGB(c);
+      c += (h(gl_FragCoord.xy)-0.5)/255.*1.5;
+      gl_FragColor = vec4(c,1.);
+    }`,
+  depthTest: false, depthWrite: false,
+});
+let frame = 0;
+const rnd = (() => { let s = 1; return () => (s = (Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x6d2b79f5) >>> 0) / 4294967296; })();
+function halton(i, b) { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; }
+const right = new THREE.Vector3(), upv = new THREE.Vector3();
+function renderFrame() {
+  const w = Math.floor(W * DPR), h = Math.floor(H * DPR);
+  // jitter: sub-pixel camera offset (AA) + area-light sample (soft shadows)
+  const jx = halton(frame + 1, 2) - 0.5, jy = halton(frame + 1, 3) - 0.5;
+  camera.setViewOffset(w, h, frame ? jx : 0, frame ? jy : 0, w, h);
+  const r = 0.6 * Math.sqrt(halton(frame + 1, 5)), a = halton(frame + 1, 7) * Math.PI * 2;
+  const dir = KEY_BASE.clone().normalize();
+  right.crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize(); upv.crossVectors(right, dir).normalize();
+  key.position.copy(KEY_BASE).addScaledVector(right, Math.cos(a) * r * (frame ? 1 : 0)).addScaledVector(upv, Math.sin(a) * r * (frame ? 1 : 0));
+  key.shadow.needsUpdate = true;
+  if (Q.has("plain")) { renderer.setRenderTarget(null); renderer.render(scene, camera); camera.clearViewOffset(); frame++; return; }
+  composer.render();
+  quad.material = accumMat;
+  accumMat.uniforms.tNew.value = composer.readBuffer.texture; accumMat.uniforms.tOld.value = accA.texture;
+  accumMat.uniforms.alpha.value = 1 / (frame + 1);
+  renderer.setRenderTarget(accB); renderer.render(quad, quadCam);
+  [accA, accB] = [accB, accA];
+  quad.material = displayMat; displayMat.uniforms.tAcc.value = accA.texture; displayMat.uniforms.res.value.set(w, h);
+  displayMat.uniforms.seed.value = frame * 0.1;
+  renderer.setRenderTarget(null); renderer.render(quad, quadCam);
+  camera.clearViewOffset();
+  frame++;
+}
+
+/* ---------------- interaction ---------------- */
+const prog = document.getElementById('prog');
+let controls;
+if (!OFFLINE) {
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.copy(HOME.target); controls.enableDamping = true; controls.dampingFactor = 0.08;
+  controls.minDistance = 1.6; controls.maxDistance = 8; controls.maxPolarAngle = Math.PI / 2 - 0.04;
+  controls.addEventListener('change', () => { frame = 0; });
+  controls.update();
+  addEventListener('resize', () => location.reload());
+  document.querySelectorAll('[data-fabric]').forEach(b => b.addEventListener('click', () => {
+    const f = FABRICS[b.dataset.fabric];
+    fabric.color.set(f.color); fabric.sheenColor.set(f.sheen);
+    document.querySelectorAll('[data-fabric]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    frame = 0;
+  }));
+  document.getElementById('view34').addEventListener('click', () => { camera.position.copy(HOME.pos); controls.target.copy(HOME.target); controls.update(); frame = 0; });
+  (function loop() {
+    requestAnimationFrame(loop);
+    controls.update();
+    if (frame < MAX_FRAMES) { renderFrame(); prog.textContent = frame >= MAX_FRAMES ? 'Готово · вращайте мышью или пальцем' : `Рендер ${Math.round(frame / MAX_FRAMES * 100)}%`; }
+  })();
+} else {
+  camera.lookAt(HOME.target); window.__dbg = { key, renderer, scene };
+  const f = Q.get('fabric'); if (f && FABRICS[f]) { fabric.color.set(FABRICS[f].color); fabric.sheenColor.set(FABRICS[f].sheen); }
+  let i = 0;
+  (function step() {
+    renderFrame(); i++;
+    window.__progress = i;
+    if (i < MAX_FRAMES) setTimeout(step, 0); else window.__done = true;
+  })();
+}
+</script>
+</body>
+</html>
