@@ -558,11 +558,11 @@ for i, ch in enumerate(ring_txt):
     if ch == " ":
         continue
     a = math.pi / 2 - 2 * math.pi * i / nchar
-    ob = text_obj("Caseback_Engraving_%02d" % i, ch, 0.95, M_ENG, (11.55 * math.cos(a), 11.55 * math.sin(a), -0.03),
+    ob = text_obj("Caseback_Engraving_%02d" % i, ch, 0.95, M_ENG, (11.55 * math.cos(a), 11.55 * math.sin(a), 0.0),
                   rot=(0, 0, a - math.pi / 2), extrude=0.035)
     ob.parent = ENG
 for nm, txt, size, y in (("Caseback_Logo", "SEKUNDA", 1.6, 1.3), ("Caseback_Serial", "N° 0407 / 1000", 0.8, -1.9)):
-    ob = text_obj(nm, txt, size, M_ENG, (0, y, -0.21), extrude=0.02, spacing=1.3)
+    ob = text_obj(nm, txt, size, M_ENG, (0, y, 0.205), extrude=0.025, spacing=1.3)
     ob.parent = ENG
 
 # ---------------------------------------------------------------- свет и фон
