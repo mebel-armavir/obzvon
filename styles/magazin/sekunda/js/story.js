@@ -99,7 +99,7 @@
   const zs = host.querySelector(".st-zoom"), stage = host.querySelector(".st-stage"), box = host.querySelector(".st-img");
   const ring = host.querySelector(".st-ring"), parts = [...host.querySelectorAll("[data-k]")], dots = [...host.querySelectorAll(".st-dots i")];
   // безель и браслет: точка между центром и краем, чтобы в кадре была сама деталь, а не пустой фон
-  const PULL = { bezel: 0.86, bracelet: 0.62 };
+  const PULL = { date: 1.16, bezel: 0.86, bracelet: 0.62 };
   const at = (s) => {
     if (!s.k || !F[s.k]) return [0.5, 0.5];
     const k = PULL[s.k] || 1, c = F.dial;
