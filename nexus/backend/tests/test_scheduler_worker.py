@@ -11,8 +11,13 @@ from tests.conftest import text
 MORNING = datetime(2026, 12, 7, 7, 0, tzinfo=timezone.utc)  # 10:00 по Москве, понедельник
 
 
+def _no_backup(actions: list[str]) -> list[str]:
+    """Ежедневная резервная копия проверяется отдельно (test_local.py)."""
+    return [a for a in actions if not a.startswith("backup:")]
+
+
 def test_daily_and_weekly_reports_enqueued_once(db):
-    assert set(scheduler.tick(db, MORNING)) == {"daily_report", "weekly_report"}
+    assert set(_no_backup(scheduler.tick(db, MORNING))) == {"daily_report", "weekly_report"}
     assert scheduler.tick(db, MORNING) == []
     assert db.query(Job).count() == 2
     assert db.query(Automation).filter_by(key="daily_report").one().run_count == 1
@@ -20,7 +25,7 @@ def test_daily_and_weekly_reports_enqueued_once(db):
 
 def test_no_reports_before_time(db):
     early = datetime(2026, 12, 7, 3, 0, tzinfo=timezone.utc)  # 06:00 по Москве
-    assert scheduler.tick(db, early) == []
+    assert _no_backup(scheduler.tick(db, early)) == []
 
 
 def test_autonomy_disabled_by_default_and_limited(db):
@@ -38,7 +43,7 @@ def test_autonomy_disabled_by_default_and_limited(db):
 
 def test_emergency_stop_blocks_scheduler_and_worker(db):
     st.set_(db, "emergency_stop", True)
-    assert scheduler.tick(db, MORNING) == []
+    assert _no_backup(scheduler.tick(db, MORNING)) == []  # копия делается и при остановке: в ней нет ИИ
     db.add(Job(kind="daily_report"))
     db.commit()
     assert worker.run_once(db) is False

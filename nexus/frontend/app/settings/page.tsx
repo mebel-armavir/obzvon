@@ -1,9 +1,9 @@
 "use client";
-import { Bell, Bot, Cable, Gauge as GaugeIcon, KeyRound, MonitorCog, Radar, Save, Settings, ShieldCheck } from "lucide-react";
+import { Archive, Bell, Bot, Cable, Gauge as GaugeIcon, HardDrive, KeyRound, MonitorCog, Radar, Save, Settings, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getGfxMode, setGfxMode } from "@/components/three/gfx";
 import { Badge, Button, ErrorBox, Field, Input, Notice, PageHeader, Segmented, Select, Spinner, Switch, Textarea, cx } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, fmtDate } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 
 const DAYS = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"];
@@ -13,6 +13,7 @@ const SECTIONS = [
   { id: "models", l: "ИИ-модели", icon: Bot },
   { id: "reports", l: "Отчёты и уведомления", icon: Bell },
   { id: "integrations", l: "Подключения", icon: Cable },
+  { id: "backups", l: "Резервные копии", icon: Archive },
   { id: "ui", l: "Интерфейс", icon: MonitorCog },
   { id: "security", l: "Безопасность", icon: ShieldCheck },
 ];
@@ -112,7 +113,7 @@ export default function SettingsPage() {
             </div>
           </Block>
 
-          <Block id="integrations" icon={Cable} title="Подключения" color="#2ee6a6" hint="Ключи хранятся только в файле .env на сервере — в интерфейсе их не видно">
+          <Block id="integrations" icon={Cable} title="Подключения" color="#2ee6a6" hint="Ключи хранятся только в файле .env на вашем компьютере (папка NEXUS-AI-data) — в интерфейсе их не видно">
             <ul className="grid gap-2 md:grid-cols-2">
               {data.integrations.map((i: any) => (
                 <li key={i.key} className="flex items-start justify-between gap-3 rounded-xl bg-white/[0.02] p-3 ring-1 ring-white/[0.05]">
@@ -122,6 +123,8 @@ export default function SettingsPage() {
               ))}
             </ul>
           </Block>
+
+          <Backups />
 
           <Block id="ui" icon={MonitorCog} title="Интерфейс · качество графики" color="#36dfff" hint="Хранится в этом браузере. «Авто» снижает нагрузку на слабых устройствах и телефонах">
             <Segmented value={gfx} onChange={(v) => { setGfxMode(v); setGfx(v); location.reload(); }}
@@ -141,6 +144,41 @@ export default function SettingsPage() {
         </div>
       </div>
     </>
+  );
+}
+
+function Backups() {
+  const { data, reload } = useApi<any>("/backups", 30000);
+  const a = useAction();
+  const [made, setMade] = useState<string | null>(null);
+  return (
+    <Block id="backups" icon={Archive} title="Резервные копии" color="#e9c46a"
+      hint="Копия базы и опубликованных сайтов. Автоматически — раз в день, перед обновлением и перед восстановлением">
+      {!data ? <Spinner /> : !data.available ? (
+        <Notice tone="slate">Встроенные копии работают для локальной базы SQLite. Сейчас используется другая база — её копии делает сервис backup в docker-compose.</Notice>
+      ) : (
+        <>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="rounded-xl bg-white/[0.02] p-3 ring-1 ring-white/[0.05]"><div className="label-hud mb-1 flex items-center gap-1.5 !text-[9.5px]"><HardDrive className="h-3 w-3" />База данных</div><div className="mono break-all text-xs text-slate-200">{data.database}</div></div>
+            <div className="rounded-xl bg-white/[0.02] p-3 ring-1 ring-white/[0.05]"><div className="label-hud mb-1 flex items-center gap-1.5 !text-[9.5px]"><Archive className="h-3 w-3" />Папка копий · хранение {data.keep_days} дн.</div><div className="mono break-all text-xs text-slate-200">{data.dir}</div></div>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Button variant="cyan" busy={a.busy} onClick={() => a.run(async () => { const r = await api("/backups", { body: {} }); setMade(r.file); reload(); })}><Archive className="h-4 w-4" /> Сделать копию сейчас</Button>
+            {made && <span className="text-sm text-ok">Готово: {made}</span>}
+          </div>
+          <ErrorBox error={a.error} />
+          <ul className="mt-3 max-h-60 space-y-1 overflow-y-auto pr-1">
+            {data.items.length === 0 ? <li className="text-sm text-dim">Копий пока нет — первая появится автоматически в течение минуты после запуска.</li> : data.items.map((b: any) => (
+              <li key={b.name} className="flex items-center justify-between gap-3 rounded-lg bg-black/25 px-3 py-2 text-xs ring-1 ring-white/[0.04]">
+                <span className="mono truncate text-slate-200">{b.name}</span>
+                <span className="mono shrink-0 text-dim">{fmtDate(b.created_at)} · {(b.size / 1024 / 1024).toFixed(2)} МБ</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-dim">Восстановление: закройте NEXUS и выполните в папке nexus команду <span className="mono text-slate-300">python nexus.py restore ИМЯ_ФАЙЛА.zip</span> (текущее состояние сначала сохранится отдельной копией). Для надёжности иногда копируйте папку копий на флешку или в облако.</p>
+        </>
+      )}
+    </Block>
   );
 }
 

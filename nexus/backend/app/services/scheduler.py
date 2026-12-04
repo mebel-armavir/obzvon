@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 
 from ..models import Automation, CrmActivity, Lead, Mission
-from . import budget, missions
+from . import backup, budget, missions
 from . import settings as st
 from .audit import notify
 
@@ -22,6 +22,8 @@ AUTOMATIONS = [
      "каждые N часов (настройка)"),
     ("crm_reminders", "Напоминания CRM", "Уведомляет о запланированных действиях по клиентам.", "постоянно"),
     ("budget_watch", "Budget Guardian", "Следит за расходами и снимает паузу в новом периоде.", "постоянно"),
+    ("local_backup", "Резервная копия", "Ежедневная копия локальной базы и опубликованных сайтов в папку резервных копий.",
+     "ежедневно (локальная база SQLite)"),
 ]
 
 
@@ -32,10 +34,10 @@ def seed_automations(db: Session) -> None:
     db.flush()
 
 
-def _mark(db: Session, key: str, ok: bool = True, error: str | None = None) -> None:
+def _mark(db: Session, key: str, ok: bool = True, error: str | None = None, at: datetime | None = None) -> None:
     a = db.query(Automation).filter_by(key=key).first()
     if a:
-        a.last_run_at, a.last_status, a.last_error = datetime.now(timezone.utc), "ok" if ok else "error", error
+        a.last_run_at, a.last_status, a.last_error = at or datetime.now(timezone.utc), "ok" if ok else "error", error
         a.run_count += 1
         a.error_count += 0 if ok else 1
 
@@ -53,6 +55,21 @@ def tick(db: Session, now: datetime | None = None) -> list[str]:
 
     if _enabled(db, "budget_watch"):
         budget.maybe_unpause(db)
+    # Резервная копия не использует ИИ, поэтому делается и при экстренной остановке.
+    if _enabled(db, "local_backup") and backup.available():
+        a = db.query(Automation).filter_by(key="local_backup").first()
+        last = a.last_run_at if a else None
+        if last is not None and last.tzinfo is None:
+            last = last.replace(tzinfo=timezone.utc)
+        if last is None or last.astimezone(tz).date() != local.date():
+            try:
+                db.commit()  # снимок должен включать всё записанное
+                path = backup.make_backup("auto")
+                _mark(db, "local_backup", at=now)
+                actions.append(f"backup:{path.name}")
+            except Exception as e:  # noqa: BLE001 — ошибка копии не должна останавливать планировщик
+                _mark(db, "local_backup", ok=False, error=str(e)[:500], at=now)
+                notify(db, "Не удалось сделать резервную копию", str(e)[:500], "error", "/settings/#backups")
     if st.get(db, "emergency_stop"):
         db.commit()
         return actions

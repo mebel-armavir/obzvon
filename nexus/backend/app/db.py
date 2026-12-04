@@ -13,13 +13,18 @@ class Base(DeclarativeBase):
 def make_engine(url: str):
     kwargs = {"pool_pre_ping": True}
     if url.startswith("sqlite"):
-        kwargs["connect_args"] = {"check_same_thread": False}
+        kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
     engine = create_engine(url, **kwargs)
     if url.startswith("sqlite"):
         @event.listens_for(engine, "connect")
-        def _fk_on(dbapi_conn, _):  # внешние ключи в SQLite выключены по умолчанию
+        def _fk_on(dbapi_conn, _):
             cur = dbapi_conn.cursor()
-            cur.execute("PRAGMA foreign_keys=ON")
+            cur.execute("PRAGMA foreign_keys=ON")  # внешние ключи в SQLite выключены по умолчанию
+            if ":memory:" not in url:
+                # WAL: сайт и фоновый исполнитель могут читать и писать одновременно, не блокируя друг друга.
+                cur.execute("PRAGMA journal_mode=WAL")
+                cur.execute("PRAGMA synchronous=NORMAL")
+            cur.execute("PRAGMA busy_timeout=30000")
             cur.close()
     return engine
 

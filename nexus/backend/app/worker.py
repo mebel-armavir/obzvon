@@ -1,6 +1,7 @@
-"""Фоновый воркер: планировщик + очередь задач в PostgreSQL.
+"""Фоновый воркер: планировщик + очередь задач в базе.
 
-Запуск: python -m app.worker
+Отдельный процесс: python -m app.worker.
+Локальный режим (python -m app.local) запускает тот же цикл в потоке внутри приложения.
 """
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ import os
 import signal
 import socket
 import time
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
@@ -85,18 +87,11 @@ def run_once(db: Session) -> bool:
     return True
 
 
-def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-
-    def _sig(*_):
-        global _stop
-        _stop = True
-
-    signal.signal(signal.SIGTERM, _sig)
-    signal.signal(signal.SIGINT, _sig)
+def run_loop(should_stop: Callable[[], bool]) -> None:
+    """Основной цикл: раз в 30 с планировщик, в остальное время — задачи из очереди."""
     log.info("NEXUS worker %s запущен", WORKER_ID)
     last_tick = 0.0
-    while not _stop:
+    while not should_stop():
         with dbmod.SessionLocal() as db:
             try:
                 if time.monotonic() - last_tick > 30:
@@ -108,8 +103,23 @@ def main() -> None:
                 log.exception("worker loop error")
                 worked = False
         if not worked:
-            time.sleep(3)
+            for _ in range(30):  # пауза 3 с, но быстро реагируем на остановку
+                if should_stop():
+                    break
+                time.sleep(0.1)
     log.info("NEXUS worker остановлен")
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+    def _sig(*_):
+        global _stop
+        _stop = True
+
+    signal.signal(signal.SIGTERM, _sig)
+    signal.signal(signal.SIGINT, _sig)
+    run_loop(lambda: _stop)
 
 
 if __name__ == "__main__":

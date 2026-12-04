@@ -9,3 +9,6 @@ frontend/node_modules/
 frontend/.next/
 frontend/out/
 frontend/next-env.d.ts
+.venv-local/
+**/*.db-wal
+**/*.db-shm

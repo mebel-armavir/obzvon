@@ -10,6 +10,7 @@ _tmp = tempfile.mkdtemp()
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{_tmp}/test.db")
 os.environ["FRONTEND_DIR"] = "/nonexistent"
 os.environ["PUBLISH_DIR"] = f"{_tmp}/published"
+os.environ["BACKUP_DIR"] = f"{_tmp}/backups"
 os.environ.pop("ANTHROPIC_API_KEY", None)
 
 from fastapi.testclient import TestClient  # noqa: E402

@@ -22,7 +22,9 @@ from app.config import get_settings
 from app.db import Base
 from app import models  # noqa: F401  — регистрирует таблицы
 
-config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
+# Адрес базы: явно переданный (перенос данных copy-db) или из настроек.
+_url = config.attributes.get("database_url") or get_settings().database_url
+config.set_main_option("sqlalchemy.url", _url.replace("%", "%%"))
 target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,
@@ -69,8 +71,10 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
+        # SQLite не умеет большинство ALTER TABLE: batch-режим пересоздаёт таблицу без потери данных.
         context.configure(
-            connection=connection, target_metadata=target_metadata
+            connection=connection, target_metadata=target_metadata,
+            render_as_batch=connection.dialect.name == "sqlite",
         )
 
         with context.begin_transaction():

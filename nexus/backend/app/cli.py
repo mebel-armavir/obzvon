@@ -1,13 +1,24 @@
-"""Команды обслуживания: python -m app.cli create-owner EMAIL | reset-password EMAIL | import-obzvon | bootstrap"""
+"""Команды обслуживания NEXUS AI:
+
+  python -m app.cli bootstrap                  начальное заполнение (агенты, автоматизации)
+  python -m app.cli create-owner EMAIL         создать владельца
+  python -m app.cli reset-password EMAIL       сменить пароль и завершить все сессии
+  python -m app.cli import-obzvon              клиенты из data/leads.json в CRM
+  python -m app.cli backup                     резервная копия локальной базы сейчас
+  python -m app.cli restore ФАЙЛ.zip           восстановить из копии (NEXUS должен быть остановлен)
+  python -m app.cli copy-db ИСТОЧНИК ЦЕЛЬ      перенести все данные между базами, например
+                                               из PostgreSQL в SQLite (целевая база должна быть пустой)
+"""
 import getpass
 import sys
+from pathlib import Path
 
 from .bootstrap import bootstrap
 from .config import get_settings
 from .db import SessionLocal
 from .models import AuthSession, User
 from .security import hash_password, validate_password_strength
-from .services import crm
+from .services import backup, crm, dbcopy
 
 
 def _ask_password() -> str:
@@ -24,6 +35,18 @@ def main(argv: list[str]) -> None:
     if not argv:
         sys.exit(__doc__)
     cmd = argv[0]
+    if cmd == "backup":
+        print(backup.make_backup("manual"))
+        return
+    if cmd == "restore" and len(argv) == 2:
+        print("Сохранено текущее состояние:", backup.restore(Path(argv[1])))
+        print("Готово. Запустите NEXUS снова.")
+        return
+    if cmd == "copy-db" and len(argv) == 3:
+        for table, n in dbcopy.copy_database(argv[1], argv[2]).items():
+            print(f"  {table}: {n}")
+        print("Перенос завершён.")
+        return
     with SessionLocal() as db:
         if cmd == "bootstrap":
             bootstrap(db)

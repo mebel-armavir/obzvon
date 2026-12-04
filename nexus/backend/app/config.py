@@ -1,11 +1,12 @@
 """Настройки NEXUS AI. Все секреты берутся только из переменных окружения (.env), в коде их нет."""
+import os
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_prefix="", extra="ignore")
+    model_config = SettingsConfigDict(env_file=os.environ.get("NEXUS_ENV_FILE", ".env"), env_prefix="", extra="ignore")
 
     database_url: str = "sqlite:///./nexus.db"
     # Секрет для подписи CSRF-токенов. Обязательно сменить в продакшене.
@@ -38,6 +39,11 @@ class Settings(BaseSettings):
     publish_dir: str = "./published"
     # Путь к data/leads.json проекта obzvon для импорта в CRM.
     obzvon_leads_path: str = "../../data/leads.json"
+
+    # Локальный режим (запуск на своём компьютере): резервные копии SQLite и встроенный фоновый исполнитель.
+    backup_dir: str = "./backups"
+    backup_keep_days: int = 14
+    embedded_worker: bool = False
 
 
 @lru_cache

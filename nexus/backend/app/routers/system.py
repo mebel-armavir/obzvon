@@ -13,7 +13,7 @@ from ..db import get_db
 from ..deps import client_ip, current_user, owner
 from ..models import (ApiUsage, Approval, AuditLog, Automation, Document, Expense, FinanceTransaction, Job, Memory, Mission,
                       Notification)
-from ..services import approvals, budget, finance, memory, missions, reports
+from ..services import approvals, backup, budget, finance, memory, missions, reports
 from ..services import settings as st
 from ..services.audit import audit, notify
 
@@ -403,3 +403,31 @@ def audit_log(limit: int = 200, db: Session = Depends(get_db)):
     return [{"id": a.id, "created_at": a.created_at.isoformat(), "actor": a.actor, "action": a.action, "entity": a.entity,
              "entity_id": a.entity_id, "details": a.details, "ip": a.ip}
             for a in db.query(AuditLog).order_by(AuditLog.id.desc()).limit(min(limit, 1000))]
+
+
+# ───────────── Резервные копии (локальная база) ─────────────
+
+def _backups_info() -> dict:
+    cfg = get_settings()
+    ok = backup.available()
+    return {"available": ok, "dir": str(backup.backup_dir()) if ok else None, "keep_days": cfg.backup_keep_days,
+            "database": str(backup.sqlite_path()) if ok else None, "items": backup.list_backups() if ok else []}
+
+
+@router.get("/backups")
+def list_backups_api():
+    return _backups_info()
+
+
+@router.post("/backups", dependencies=[Depends(owner)])
+def make_backup_api(db: Session = Depends(get_db)):
+    if not backup.available():
+        raise HTTPException(400, "Встроенные копии доступны только для локальной базы SQLite")
+    db.commit()
+    try:
+        path = backup.make_backup("manual")
+    except RuntimeError as e:
+        raise HTTPException(400, str(e)) from e
+    audit(db, "owner", "backup.created", details={"file": path.name})
+    db.commit()
+    return {"file": path.name, **_backups_info()}

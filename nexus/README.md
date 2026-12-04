@@ -27,68 +27,64 @@
 
 Аварийная кнопка «Экстренная остановка» в шапке мгновенно останавливает всех агентов и фоновую работу.
 
-## Что нужно подключить
+## Запуск — на своём компьютере, бесплатно
 
-| Ключ в `.env` | Зачем | Без него |
+Пошаговая инструкция для владельца: **[ЗАПУСК.md](ЗАПУСК.md)**. Коротко: установить Python 3.11+ и дважды щёлкнуть
+`START-WINDOWS.bat` (Windows) или `START-MAC.command` (Mac). Сервер, Docker и Node.js не нужны.
+
+- База — **SQLite**, файл `~/NEXUS-AI-data/nexus.db`. Там же `.env` (ключи), `backups/`, `published/`.
+- Один процесс: сайт, API и фоновый исполнитель (поток). Открывается на `http://localhost:8000`, только с этого компьютера.
+- Резервные копии: автоматически раз в день, перед обновлением базы и перед восстановлением; вручную — в Настройках.
+- Интерфейс уже собран (`frontend-build/`), 3D работает прямо в браузере.
+
+| Команда (`python nexus.py …`) | Что делает |
+|---|---|
+| *(без аргументов)* | Запуск; первый раз сам создаёт окружение, базу и вход владельца |
+| `backup` / `restore ФАЙЛ.zip` | Копия сейчас / восстановление (NEXUS должен быть закрыт) |
+| `import-obzvon` | Клиенты из `data/leads.json` в CRM |
+| `reset-password EMAIL` | Новый пароль владельца |
+| `migrate-from URL` | Перенести все данные из другой базы (например PostgreSQL) в локальную SQLite |
+| `build-ui` | Пересобрать интерфейс после изменений (нужен Node.js; только для разработки) |
+
+## Что можно подключить
+
+| Ключ в `~/NEXUS-AI-data/.env` | Стоимость | Без него |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | **Главное.** Мозг агентов (Claude), веб-поиск | Агенты «Не в сети», остальная система (CRM, финансы, отчёты по данным) работает |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_CHAT_ID` | Отчёты и тревоги в Telegram | Уведомления только в панели |
-| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | Отправка через WhatsApp Business Platform после подтверждения | Ручной режим: кнопка открывает wa.me с готовым текстом, отправляете сами |
-| `SMTP_*` | Письма после подтверждения | Письма не отправляются |
-| `OLLAMA_URL` | Локальная модель вместо Claude (без интернета и инструментов) | — |
+| `ANTHROPIC_API_KEY` — мозг агентов (Claude), веб-поиск | Без абонплаты, оплата за использование; лимиты в Budget Guardian | Агенты «Не в сети», остальное работает |
+| `OLLAMA_URL` — локальная модель | Бесплатно | — |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_CHAT_ID` — отчёты в Telegram | Бесплатно | Уведомления только в панели |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` — WhatsApp Business Platform | У Meta бывают платные сообщения — подключать только осознанно | Ручной режим: wa.me с готовым текстом, отправляете сами (бесплатно) |
+| `SMTP_*` — письма | Бесплатно с обычным почтовым ящиком | Письма не отправляются |
 
-Ключ Anthropic: console.anthropic.com → API Keys. Ключи хранятся только в `.env` на сервере, в интерфейсе их не видно.
+> Честно о проверке: Claude API, Ollama, WhatsApp, SMTP и Telegram написаны, но **с настоящими ключами не проверялись**.
+> Локальный запуск проверен в Linux (Python 3.11 и 3.13); на Windows и Mac — по коду скриптов, вживую не запускался.
 
-> Честно о проверке: интеграции с Claude API, WhatsApp, SMTP и Telegram написаны, но **с настоящими
-> ключами не проверялись** (ключей не было). После подключения проверьте их на одном тестовом действии.
+## А можно разместить интерфейс на Vercel / Cloudflare Pages?
 
-## Запуск на сервере (Docker)
+Технически интерфейс — набор готовых страниц, и выложить их можно. **Но пользы это не даст, а проблем добавит:**
 
-```bash
-cd nexus
-cp .env.example .env       # заполните пароли и ключи
-docker compose up -d --build
-```
+1. Данные и ИИ всё равно работают на вашем компьютере — страница на Vercel без включённого компьютера пустая.
+2. Браузеры ограничивают обращения сайта из интернета к `localhost`: Safari их блокирует, Chrome требует особых разрешений
+   (Private Network Access), а вход по cookie с чужого домена отключается защитой от сторонних cookie.
+   Пришлось бы ослаблять защиту входа.
 
-Откроется на `http://127.0.0.1:8000` (только локально на сервере). Наружу выставляйте через HTTPS-прокси
-(Caddy или nginx), например Caddy:
+Поэтому интерфейс отдаёт сам локальный NEXUS — это бесплатно, быстрее и безопаснее. Если понадобится доступ с телефона,
+бесплатный путь — личная сеть Tailscale (бесплатный тариф для личного использования) или та же Wi-Fi сеть.
+Ничего из этого не подключено без вашего решения.
 
-```
-nexus.ваш-домен.ru {
-    reverse_proxy 127.0.0.1:8000
-}
-```
+## Необязательно: свой сервер через Docker
 
-Сервисы: `db` (PostgreSQL), `app` (сайт и API), `worker` (фоновые миссии и расписания),
-`backup` (ежедневная копия базы в `nexus/backups/`, хранится `BACKUP_KEEP_DAYS` дней).
+`docker compose up -d --build` (PostgreSQL, сайт, фоновый исполнитель, ежедневные копии) — для тех, у кого уже есть сервер.
+Для обычной работы не нужен. Перенести данные с такого сервера на компьютер:
+`python nexus.py migrate-from postgresql+psycopg://nexus:ПАРОЛЬ@АДРЕС/nexus` (адрес базы должен быть доступен с компьютера).
 
-Полезные команды:
+## Разработка
 
 ```bash
-docker compose exec app python -m app.cli import-obzvon            # клиенты из data/leads.json в CRM
-docker compose exec app python -m app.cli reset-password you@mail.ru
-docker compose logs -f worker
+cd nexus/backend && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
+python -m pytest -q                      # тесты
+cd ../frontend && npm ci && npx next build   # или: python nexus.py build-ui (обновляет frontend-build/)
 ```
-
-Восстановление копии: `docker compose exec -T db pg_restore -U nexus -d nexus --clean < backups/nexus-ДАТА.dump`.
-
-## Запуск для разработки
-
-```bash
-# бэкенд
-cd nexus/backend
-python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
-export SECRET_KEY=dev-secret OWNER_EMAIL=you@example.com OWNER_PASSWORD=ПарольИзЦифр123
-alembic upgrade head && python -m app.cli bootstrap
-uvicorn app.main:app --port 8000        # в другом окне: python -m app.worker
-
-# фронтенд
-cd nexus/frontend
-npm ci && npx next build                # статическая сборка в out/, её раздаёт бэкенд
-```
-
-Тесты: `cd nexus/backend && python -m pytest -q`.
 
 ## Безопасность
 
