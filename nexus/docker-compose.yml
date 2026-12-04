@@ -27,6 +27,12 @@ services:
     volumes:
       - published:/data/published
       - ../data:/obzvon:ro       # data/leads.json проекта obzvon для импорта в CRM
+    healthcheck:                 # «здоров» = миграции применены и сервер отвечает
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 6
 
   worker:
     build: .
@@ -35,7 +41,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://nexus:${POSTGRES_PASSWORD}@db/nexus
     depends_on:
-      app: { condition: service_started }
+      app: { condition: service_healthy }   # воркер стартует только после миграций
     command: ["python", "-m", "app.worker"]
     volumes:
       - published:/data/published
