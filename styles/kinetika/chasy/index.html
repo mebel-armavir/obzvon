@@ -17,65 +17,71 @@
 <div class="head-act"><a class="btn ghost hide-s" href="tel:+79000000000">Позвонить</a><a class="btn" href="kontakty.html#zapis">Записаться</a></div>
 </div></header>
 <main>
-<section class="pin hero" style="--len:300vh;--len-m:200vh"><div class="stick">
-  <p class="huge row r1">Секунда—07</p>
-  <p class="huge outline row r2 front">Время в деталях</p>
-  <p class="huge ghost row r3">Автоподзавод · 60 м</p>
-  <div class="watch" data-watch="night"></div>
-  <canvas class="w3d" aria-label="3D-модель часов"></canvas>
-  <div class="meta wrap">
-    <div><span class="kicker">Часовая мастерская</span><h1>Ремонт часов <b>любой сложности</b></h1><p>Батарейка при вас, механика с разборкой до винтика, стёкла, браслеты и полировка. Гарантия до 12 месяцев.</p></div>
+<section class="pin story" id="story" style="--len:820vh;--len-m:760vh"><div class="stick">
+  <div class="bw-wrap" aria-hidden="true">
+    <span class="bw" data-step="0">Секунда</span>
+    <span class="bw" data-step="1">41 мм</span>
+    <span class="bw" data-step="2">Рифление</span>
+    <span class="bw" data-step="3">Циферблат</span>
+    <span class="bw" data-step="4">Головка</span>
+    <span class="bw" data-step="5">Юбилей</span>
+    <span class="bw" data-step="6">Автомат</span>
+    <span class="bw" data-step="7">Секунда</span>
+  </div>
+  <div class="watch s-fallback" data-watch="night"></div>
+  <canvas class="s3d" aria-label="3D-модель часов"></canvas>
+  <svg class="s-lines" aria-hidden="true"></svg>
+
+  <div class="s-intro" data-step="0">
+    <span class="kicker">Часовая мастерская «Секунда»</span>
+    <h1>Часы, которые<br><b>служат поколениям</b></h1>
+    <p>Обслуживаем механику любой сложности: от разборки до последней секунды точности. Листайте — покажем, из чего состоят хорошие часы.</p>
     <div class="scroll-hint"><i></i>листайте</div>
   </div>
-</div></section>
 
-<section class="sec v3d"><div class="wrap v3d-grid">
-  <div class="v3d-txt">
-    <span class="kicker rv">3D-модель</span>
-    <h2 class="rv d1">Покрутите <b>часы</b></h2>
-    <p class="lead rv d2">Стальной корпус 40 мм, циферблат «солнечный луч», браслет из отдельных звеньев. Тяните пальцем или мышью, колёсиком — ближе.</p>
-    <div class="opts rv d2" role="group" aria-label="Ракурс">
-      <button type="button" class="opt" data-view="front" aria-pressed="false">Спереди</button>
-      <button type="button" class="opt" data-view="side" aria-pressed="false">Сбоку</button>
-      <button type="button" class="opt" data-view="back" aria-pressed="false">Сзади</button>
-      <button type="button" class="opt" data-view="angle45" aria-pressed="true">45°</button>
-    </div>
-    <div class="v3d-sw rv d3">
-      <label class="switch"><input type="checkbox" id="v-auto" checked> Авто-вращение</label>
-      <label class="switch"><input type="checkbox" id="v-live" checked> Живое время</label>
-    </div>
+  <article class="co" data-step="1" data-anchor="case" data-pos="l">
+    <span class="n">01</span><h3>Корпус <b>41 мм</b></h3>
+    <p>Цельный корпус и ушки из одного куска стали 316L. Бока отполированы до зеркала, верх ушек — тонкая сатинировка.</p>
+    <ul class="specs"><li><b>41</b>мм диаметр</li><li><b>12,9</b>мм высота</li><li><b>316L</b>сталь</li></ul>
+  </article>
+  <article class="co" data-step="2" data-anchor="bezel" data-pos="r">
+    <span class="n">02</span><h3>Рифлёный <b>безель</b></h3>
+    <p>60 граней, каждая ловит свет. Полируем безель без потери рифления — грани остаются острыми.</p>
+    <ul class="specs"><li><b>60</b>граней</li><li><b>0,3</b>мм глубина</li></ul>
+  </article>
+  <article class="co" data-step="3" data-anchor="dial" data-pos="l">
+    <span class="n">03</span><h3>Циферблат <b>«солнечный луч»</b></h3>
+    <p>Графитовый циферблат с радиальной шлифовкой, накладные метки с люминесцентной вставкой.</p>
+  </article>
+  <article class="co" data-step="3" data-anchor="cyclops" data-pos="r">
+    <span class="n">04</span><h3>Лупа <b>над датой</b></h3>
+    <p>Сапфировая линза увеличивает дату в 2,5 раза. Меняем стекло вместе с лупой за 2–4 дня.</p>
+  </article>
+  <article class="co" data-step="4" data-anchor="crown" data-pos="l">
+    <span class="n">05</span><h3>Заводная <b>головка</b></h3>
+    <p>Завинчивающаяся, с насечкой. Проверяем уплотнения и водозащиту на приборе давлением.</p>
+    <ul class="specs"><li><b>100</b>м водозащита</li><li><b>15</b>мин проверка</li></ul>
+  </article>
+  <article class="co" data-step="5" data-anchor="bracelet" data-pos="r">
+    <span class="n">06</span><h3>Браслет <b>«юбилей»</b></h3>
+    <p>Пять рядов звеньев: сатинированные края, полированный центр. Каждое звено — отдельная деталь на шпильке.</p>
+    <ul class="specs"><li><b>5</b>рядов</li><li><b>20→16</b>мм</li></ul>
+  </article>
+  <article class="co" data-step="5" data-anchor="clasp" data-pos="l">
+    <span class="n">07</span><h3>Скрытая <b>застёжка</b></h3>
+    <p>Подгоним браслет по руке при вас за 10 минут.</p>
+  </article>
+  <article class="co co-big" data-step="6" data-pos="r">
+    <span class="n">08</span><h3>Сердце — <b>автоматический калибр</b></h3>
+    <ul class="specs"><li><b>28 800</b>пк/ч</li><li><b>70</b>ч запас хода</li><li><b>±2</b>с/сутки</li></ul>
+    <p>Чистка и смазка механизма раз в 3–5 лет вернёт ему точность. Гарантия 12 месяцев.</p>
+  </article>
+  <div class="s-final" data-step="7">
+    <h2>Вернём часам <b>точный ход</b></h2>
+    <div class="acts"><a class="btn" href="kalkulyator.html">Рассчитать стоимость</a><a class="btn ghost" href="kontakty.html#zapis">Записаться к мастеру</a></div>
   </div>
-  <div class="viewer3d glass rv">
-    <canvas aria-label="3D-модель часов: вращайте пальцем или мышью"></canvas>
-    <p class="v-status">Загружаем 3D-модель…</p>
-    <div class="v-zoom"><button type="button" data-zoom="in" aria-label="Ближе">+</button><button type="button" data-zoom="out" aria-label="Дальше">−</button></div>
-    <span class="v-hint">⟲ тяните, чтобы вращать</span>
-  </div>
-  <div class="v3d-shots">
-    <span class="kicker rv">Студийные рендеры 8K</span>
-    <div class="shots">
-      <a class="rv" href="../../3d/watch/watch_front.jpg" target="_blank" rel="noopener"><img src="../../3d/watch/preview_front.jpg" alt="Часы спереди" loading="lazy"><span>Спереди</span></a>
-      <a class="rv d1" href="../../3d/watch/watch_angle45.jpg" target="_blank" rel="noopener"><img src="../../3d/watch/preview_angle45.jpg" alt="Часы под углом 45°" loading="lazy"><span>45°</span></a>
-      <a class="rv d2" href="../../3d/watch/watch_side.jpg" target="_blank" rel="noopener"><img src="../../3d/watch/preview_side.jpg" alt="Часы сбоку" loading="lazy"><span>Сбоку</span></a>
-      <a class="rv d3" href="../../3d/watch/watch_back.jpg" target="_blank" rel="noopener"><img src="../../3d/watch/preview_back.jpg" alt="Часы сзади" loading="lazy"><span>Сзади</span></a>
-    </div>
-  </div>
-</div></section>
 
-<section class="pin build" style="--len:320vh;--len-m:220vh"><div class="stick wrap">
-  <div class="txt">
-    <div class="dots"><span>01</span><span>02</span><span>03</span></div>
-    <span class="kicker">Как мы работаем</span>
-    <h2>Разбираем.<br><b>Собираем точнее.</b></h2>
-    <p>Каждые часы проходят полный цикл: диагностика, разборка, мойка деталей, смазка, сборка и проверка хода на приборе.</p>
-    <ol class="steps">
-      <li><b>01</b>Диагностика и честная цена до начала работ</li>
-      <li><b>02</b>Разборка, ультразвуковая мойка деталей</li>
-      <li><b>03</b>Смазка и сборка механизма</li>
-      <li><b>04</b>Регулировка хода и проверка водозащиты</li>
-    </ol>
-  </div>
-  <div class="art"><span class="num n1">0</span><span class="num n2">9</span><div class="watch" data-watch="ivory"></div></div>
+  <div class="s-prog" aria-hidden="true"><b>01</b><i><s></s></i><span>08</span></div>
 </div></section>
 
 <section class="sec"><div class="wrap">
@@ -123,6 +129,6 @@
 <div class="offer"><span>Сайт в этом стиле для вашего бизнеса</span><a class="btn gold" href="https://t.me/mogmogmog?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5%21%20%D0%A5%D0%BE%D1%87%D1%83%20%D1%81%D0%B0%D0%B9%D1%82%20%D0%B2%20%D1%81%D1%82%D0%B8%D0%BB%D0%B5%20%C2%AB%D0%9A%D0%B8%D0%BD%D0%B5%D1%82%D0%B8%D0%BA%D0%B0%C2%BB.%20%D0%9F%D1%80%D0%B8%D0%BC%D0%B5%D1%80%3A%20https%3A//mebel-armavir.github.io/obzvon/styles/kinetika/chasy/" target="_blank" rel="noopener">Хочу этот сайт · 4 990 ₽</a></div>
 <script src="app.js"></script>
 <script type="importmap">{"imports":{"three":"../../vendor/three/three.module.js","three/addons/":"../../vendor/three/addons/"}}</script>
-<script type="module" src="watch3d.js"></script>
+<script type="module" src="story3d.js"></script>
 </body>
 </html>
