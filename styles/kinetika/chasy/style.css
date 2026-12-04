@@ -338,3 +338,27 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
 .brand [data-ic]{width:34px;height:34px}
 .dialbg{display:block}
 .dialbg svg{width:100%;height:auto}
+
+/* ---------- 3D-часы ---------- */
+.hero .w3d{position:absolute;inset:0;width:100%;height:100%;z-index:2;opacity:0;transition:opacity 1.2s var(--ease);pointer-events:none}
+.hero.has3d .w3d{opacity:1}
+.hero .watch{transition:opacity .8s var(--ease)}
+.hero.has3d .watch{opacity:0}
+.v3d-grid{display:grid;grid-template-columns:.8fr 1.2fr;gap:40px;align-items:center}
+.v3d-txt .opts{margin:26px 0 18px}
+.v3d-sw{display:flex;flex-wrap:wrap;gap:22px}
+.viewer3d{position:relative;height:min(72vh,640px);overflow:hidden;cursor:grab;touch-action:none}
+.viewer3d:active{cursor:grabbing}
+.viewer3d canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.v-status{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--muted);font-weight:600}
+.v-zoom{position:absolute;right:14px;top:14px;display:grid;gap:6px}
+.v-zoom button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.75);font-size:20px;transition:transform .2s var(--ease)}
+.v-zoom button:hover{transform:scale(1.08)}
+.v-hint{position:absolute;left:16px;bottom:14px;font-size:12px;color:var(--muted);letter-spacing:.06em;pointer-events:none}
+.v3d-shots{grid-column:1/-1;margin-top:20px}
+.shots{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:16px}
+.shots a{position:relative;display:block;border-radius:18px;overflow:hidden;background:#bdbdbd;text-decoration:none}
+.shots img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;transition:transform .7s var(--ease)}
+.shots a:hover img{transform:scale(1.06)}
+.shots span{position:absolute;left:10px;bottom:8px;font-size:12px;font-weight:700;color:#fff;background:rgba(18,19,23,.6);padding:4px 10px;border-radius:999px}
+@media (max-width:900px){.v3d-grid{grid-template-columns:1fr}.viewer3d{height:60vh}.shots{grid-template-columns:1fr 1fr}}
