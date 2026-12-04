@@ -31,25 +31,58 @@ export interface AppSettings {
   reduceMotion: boolean
 }
 
+export type ViewKind = 'front' | 'left45' | 'right45' | 'profile' | 'extra'
+
+export interface ViewFit {
+  kind: ViewKind
+  ok: boolean
+  /** поворот головы на снимке относительно анфаса, градусы */
+  yaw?: number
+  /** во сколько раз снимок уточнил глубину лица */
+  scale?: number
+  /** средняя ошибка совпадения точек, доля размера лица */
+  error?: number
+  note: string
+  /** кадр лица с этого снимка (для сравнения) */
+  image?: Blob
+}
+
 /**
- * Результат «реконструкции» лица. Сейчас его строит локальный детектор
- * MediaPipe Face Landmarker (478 точек). Позже сюда же может вернуть
- * результат настоящая реконструкция (например, своя сетка с текстурой):
- * сцена работает только с этим форматом и не знает, кто его построил.
+ * Реконструкция лица по фотографиям (версия 2).
+ * Форма — плотная карта глубины кадра (нейросеть Depth Anything V2, локально),
+ * контур лица и волос — маска сегментации, масштаб глубины — по опорным точкам
+ * и (если есть) по снимкам под углом. Сцена работает только с этим форматом:
+ * позже сюда можно подставить результат более точной реконструкции.
  */
 export interface FaceCapture {
+  version: 2
   method: string
-  /** u,v,w для каждой точки: u,v в долях кадра лица [0..1], w — глубина в тех же единицах */
-  points: number[]
-  /** треугольники по индексам точек */
-  triangles: number[]
-  /** квадратный кадр лица (PNG) */
-  image: Blob
   createdAt: number
+  /** размер сетки G×G, покрывающей кадр */
+  grid: number
+  /** класс каждой вершины: 0 — нет, 1 — волосы, 2 — кожа */
+  cls: Uint8Array
+  /** глубина каждой вершины к камере, в долях кадра */
+  z: Float32Array
+  /** опорные точки u,v,w в долях кадра (для привязки к телу) */
+  points: number[]
+  /** уточнение глубины по снимкам под углом (1 — только анфас) */
+  depthScale: number
+  views: ViewFit[]
+  /** кадр анфаса (JPEG) — текстура модели */
+  image: Blob
+}
+
+export interface PhotoSet {
+  front: Blob
+  left45?: Blob
+  right45?: Blob
+  profile?: Blob
+  extra?: Blob[]
 }
 
 export interface FaceReconstructor {
   id: string
   title: string
-  reconstruct(file: Blob, onStep?: (step: string, progress: number) => void): Promise<FaceCapture>
+  reconstruct(photos: PhotoSet, onStep?: (step: string, progress: number) => void): Promise<FaceCapture>
 }

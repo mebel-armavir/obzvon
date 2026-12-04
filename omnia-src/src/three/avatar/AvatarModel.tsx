@@ -4,7 +4,8 @@ import { useFrame, useLoader } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import type { AvatarSettings, FaceCapture } from '../../types/avatar'
 import { faceMaterial, hairMaterial, hologramMaterial, makeUniforms, particleMaterial, type AvatarUniforms } from './materials'
-import { buildFaceGeometry, buildHair, HEAD_PIVOT, samplePoints } from './geometry'
+import { buildHair, HEAD_PIVOT, samplePoints } from './geometry'
+import { buildHeadFromFace } from './faceShell'
 
 export const BASE_BODY_URL = import.meta.env.BASE_URL + 'models/omnia-body.glb'
 const HEIGHT = 1.65
@@ -67,20 +68,26 @@ function BodyParticles({ geoms, count, u }: { geoms: THREE.BufferGeometry[]; cou
   return <points geometry={geo} material={mat} frustumCulled={false} />
 }
 
-function Face({ face, faceUrl, s, u }: { face: FaceCapture; faceUrl: string; s: AvatarSettings; u: AvatarUniforms }) {
+/** Голова, восстановленная по фото: поверхность лица и волос + подогнанный затылок */
+function FaceHead({ face, faceUrl, s, u, headMat }: { face: FaceCapture; faceUrl: string; s: AvatarSettings; u: AvatarUniforms; headMat: THREE.Material }) {
   const map = useLoader(THREE.TextureLoader, faceUrl)
   map.colorSpace = THREE.NoColorSpace
-  const geo = useMemo(
-    () => buildFaceGeometry(face, { depth: s.faceDepth, scale: s.faceScale, offsetY: s.faceOffsetY }),
+  const head = useMemo(
+    () => buildHeadFromFace(face, { depth: s.faceDepth, scale: s.faceScale, offsetY: s.faceOffsetY }),
     [face, s.faceDepth, s.faceScale, s.faceOffsetY],
   )
   const mat = useMemo(() => faceMaterial(u, map), [u, map])
   useEffect(() => {
-    u.uFaceTop.value = geo.userData.top
-    u.uFaceHalfW.value = geo.userData.halfW
-    return () => geo.dispose()
-  }, [geo, u])
-  return <mesh geometry={geo} material={mat} renderOrder={2} />
+    u.uFaceTop.value = head.top
+    u.uFaceHalfW.value = head.halfW
+    return () => { head.shell.dispose(); head.skull.dispose() }
+  }, [head, u])
+  return (
+    <>
+      <mesh geometry={head.skull} material={headMat} />
+      <mesh geometry={head.shell} material={mat} renderOrder={2} />
+    </>
+  )
 }
 
 function Hair({ s, u, count }: { s: AvatarSettings; u: AvatarUniforms; count: number }) {
@@ -116,9 +123,12 @@ function BaseAvatar(p: Props) {
     <group ref={root}>
       <mesh geometry={nodes.Body.geometry} material={bodyMat} />
       <group ref={head} position={HEAD_PIVOT}>
-        <mesh geometry={(hasFace ? nodes.HeadPlain ?? nodes.Head : nodes.Head).geometry} material={headMat} />
-        {hasFace && <Face face={p.face!} faceUrl={p.faceUrl!} s={p.settings} u={u} />}
-        {p.settings.hair.show && <Hair s={p.settings} u={u} count={p.hairCount} />}
+        {hasFace ? (
+          <FaceHead face={p.face!} faceUrl={p.faceUrl!} s={p.settings} u={u} headMat={headMat} />
+        ) : (
+          <mesh geometry={nodes.Head.geometry} material={headMat} />
+        )}
+        {p.settings.hair.show && !hasFace && <Hair s={p.settings} u={u} count={p.hairCount} />}
       </group>
       <BodyParticles geoms={bodyGeoms} count={p.particleCount} u={u} />
     </group>

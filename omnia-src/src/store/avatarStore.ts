@@ -21,7 +21,6 @@ export const defaultAvatar: AvatarSettings = {
 
 export const defaultApp: AppSettings = { userName: '', quality: 'auto', reduceMotion: false }
 
-type FaceMeta = Omit<FaceCapture, 'image'>
 
 interface State {
   ready: boolean
@@ -64,11 +63,10 @@ export const useAvatar = create<State>((set, get) => {
     glbUrl: null,
     glbName: null,
     async load() {
-      const [avatar, app, faceMeta, faceImg, photo, glb, glbName] = await Promise.all([
+      const [avatar, app, faceSaved, photo, glb, glbName] = await Promise.all([
         kvGet<AvatarSettings>('avatar'),
         kvGet<AppSettings>('app'),
-        kvGet<FaceMeta>('face'),
-        blobGet('faceImage'),
+        kvGet<FaceCapture>('face2'),
         blobGet('photo'),
         blobGet('glb'),
         kvGet<string>('glbName'),
@@ -77,8 +75,8 @@ export const useAvatar = create<State>((set, get) => {
         ready: true,
         avatar: { ...defaultAvatar, ...avatar, hair: { ...defaultAvatar.hair, ...avatar?.hair } },
         app: { ...defaultApp, ...app },
-        face: faceMeta && faceImg ? { ...faceMeta, image: faceImg } : null,
-        faceUrl: url(faceImg),
+        face: faceSaved?.version === 2 ? faceSaved : null,
+        faceUrl: faceSaved?.version === 2 ? url(faceSaved.image) : null,
         photoUrl: url(photo),
         glbUrl: url(glb),
         glbName: glbName ?? null,
@@ -101,16 +99,15 @@ export const useAvatar = create<State>((set, get) => {
       persist()
     },
     async saveFace(face, photo) {
-      const { image, ...meta } = face
-      await Promise.all([kvSet('face', meta), blobSet('faceImage', image), blobSet('photo', photo)])
+      await Promise.all([kvSet('face2', face), blobSet('photo', photo), kvDel('face'), blobDel('faceImage')])
       const s = get()
       s.faceUrl && URL.revokeObjectURL(s.faceUrl)
       s.photoUrl && URL.revokeObjectURL(s.photoUrl)
-      set({ face, faceUrl: url(image), photoUrl: url(photo), avatar: { ...s.avatar, showFace: true } })
+      set({ face, faceUrl: url(face.image), photoUrl: url(photo), avatar: { ...s.avatar, showFace: true, faceDepth: 1, faceScale: 1, faceOffsetY: 0 } })
       persist()
     },
     async removeFace() {
-      await Promise.all([kvDel('face'), blobDel('faceImage'), blobDel('photo')])
+      await Promise.all([kvDel('face2'), kvDel('face'), blobDel('faceImage'), blobDel('photo')])
       const s = get()
       s.faceUrl && URL.revokeObjectURL(s.faceUrl)
       s.photoUrl && URL.revokeObjectURL(s.photoUrl)

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { FaceCapture, HairSettings } from '../../types/avatar'
+import type { HairSettings } from '../../types/avatar'
 
 /** Опорная точка головы (шарнир шеи) в координатах тела — совпадает с генератором тела */
 export const HEAD_PIVOT = new THREE.Vector3(0, 1.44, -0.012)
@@ -8,121 +8,6 @@ export const HEAD_PIVOT = new THREE.Vector3(0, 1.44, -0.012)
 export function rng(seed = 1) {
   let s = seed >>> 0
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296)
-}
-
-// --- форма «чистой» головы (как в scripts/build-body.mjs, без черт лица) ---
-type V3 = [number, number, number]
-function ellipsoidSd(p: V3, c: V3, r: V3) {
-  const x = (p[0] - c[0]) / r[0], y = (p[1] - c[1]) / r[1], z = (p[2] - c[2]) / r[2]
-  const k0 = Math.hypot(x, y, z), k1 = Math.hypot(x / r[0], y / r[1], z / r[2])
-  return k1 === 0 ? -Math.min(...r) : (k0 * (k0 - 1)) / k1
-}
-function capsuleSd(p: V3, a: V3, b: V3, r1: number, r2: number) {
-  const pa = [p[0] - a[0], p[1] - a[1], p[2] - a[2]], ba = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
-  const h = Math.max(0, Math.min(1, (pa[0] * ba[0] + pa[1] * ba[1] + pa[2] * ba[2]) / (ba[0] ** 2 + ba[1] ** 2 + ba[2] ** 2)))
-  return Math.hypot(pa[0] - ba[0] * h, pa[1] - ba[1] * h, pa[2] - ba[2] * h) - (r1 + (r2 - r1) * h)
-}
-const sminJs = (a: number, b: number, k: number) => {
-  const h = Math.max(k - Math.abs(a - b), 0) / k
-  return Math.min(a, b) - h * h * k * 0.25
-}
-/** Расстояние до поверхности головы; точка в координатах головы (от шарнира шеи) */
-function plainHeadSd(q: V3) {
-  const p: V3 = [q[0] + HEAD_PIVOT.x, q[1] + HEAD_PIVOT.y, q[2] + HEAD_PIVOT.z]
-  let d = ellipsoidSd(p, [0, 1.555, -0.01], [0.077, 0.1, 0.095])
-  d = sminJs(d, ellipsoidSd(p, [0, 1.5, 0.022], [0.066, 0.075, 0.075]), 0.04)
-  d = sminJs(d, capsuleSd(p, [0, 1.485, 0.02], [0, 1.432, 0.05], 0.058, 0.026), 0.04)
-  return d
-}
-/** Глубина передней поверхности головы в точке (x, y): трассировка луча спереди назад */
-function headFrontZ(x: number, y: number): number | null {
-  let z = 0.2
-  for (let i = 0; i < 64; i++) {
-    const d = plainHeadSd([x, y, z])
-    if (d < 0.0003) return z
-    z -= Math.max(d, 0.0008)
-    if (z < -0.05) return null
-  }
-  return null
-}
-
-/** 3D-сетка лица из точек реконструкции, подогнанная под голову базового тела */
-export function buildFaceGeometry(face: FaceCapture, opt: { depth: number; scale: number; offsetY: number }) {
-  const P = face.points
-  const n = P.length / 3
-  const at = (i: number) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]
-  const eyes = [33, 263, 133, 362].map(at)
-  const eu = eyes.reduce((s, p) => s + p[0], 0) / 4
-  const ev = eyes.reduce((s, p) => s + p[1], 0) / 4
-  const L = at(234), R = at(454)
-  const width = Math.hypot(R[0] - L[0], R[1] - L[1])
-  const S = (0.132 * opt.scale) / width
-  // вертикаль: подбородок с фото ставим на подбородок головы, глаза — по пропорциям лица
-  const chin = at(152)
-  const CHIN_Y = 1.414 - HEAD_PIVOT.y
-  const eyeY = THREE.MathUtils.clamp(CHIN_Y + (chin[1] - ev) * S, 0.085, 0.112)
-  const wRef = (L[2] + R[2]) / 2
-
-  // овал лица — для мягкого затухания краёв
-  let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity
-  for (let i = 0; i < Math.min(n, 468); i++) {
-    const [u, v] = at(i)
-    minU = Math.min(minU, u); maxU = Math.max(maxU, u); minV = Math.min(minV, v); maxV = Math.max(maxV, v)
-  }
-  const cu = (minU + maxU) / 2, cv = (minV + maxV) / 2, ru = (maxU - minU) / 2, rv = (maxV - minV) / 2
-
-  const pos = new Float32Array(n * 3)
-  const uv = new Float32Array(n * 2)
-  const fade = new Float32Array(n)
-  for (let i = 0; i < n; i++) {
-    const [u, v, w] = at(i)
-    pos[i * 3] = (u - eu) * S
-    pos[i * 3 + 1] = -(v - ev) * S + eyeY + opt.offsetY
-    pos[i * 3 + 2] = -(w - wRef) * S * opt.depth
-    uv[i * 2] = u
-    uv[i * 2 + 1] = 1 - v
-    const r = Math.hypot((u - cu) / ru, (v - cv) / rv)
-    fade[i] = THREE.MathUtils.smoothstep(1.02 - r, 0, 0.3)
-  }
-  // «обтягиваем» края лица по поверхности головы: центр сохраняет рельеф с фото,
-  // а к краям сетка плавно ложится на голову — без ступеньки и двойного контура
-  const head = new Float32Array(n).fill(NaN)
-  let off = 0, offN = 0
-  for (let i = 0; i < n; i++) {
-    const hz = headFrontZ(pos[i * 3], pos[i * 3 + 1])
-    if (hz === null) continue
-    head[i] = hz
-    if (fade[i] < 0.35) { off += hz - pos[i * 3 + 2]; offN++ }
-  }
-  off = offN ? off / offN : 0.03
-  for (let i = 0; i < n; i++) {
-    const fz = pos[i * 3 + 2] + off
-    const hz = head[i]
-    const k = THREE.MathUtils.smoothstep(fade[i], 0.05, 0.6)
-    pos[i * 3 + 2] = Number.isNaN(hz) ? fz : hz + 0.0012 + (fz - hz - 0.0012) * k
-  }
-
-  // границы лица — по ним голова гасит свой контур под лицом
-  let top = -Infinity, halfW = 0
-  for (let i = 0; i < n; i++) if (fade[i] > 0.5) { top = Math.max(top, pos[i * 3 + 1]); halfW = Math.max(halfW, Math.abs(pos[i * 3])) }
-
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
-  g.setAttribute('aFade', new THREE.BufferAttribute(fade, 1))
-  g.setIndex(face.triangles)
-  g.computeVertexNormals()
-  // Delaunay обходит треугольники в своём порядке — разворачиваем нормали к зрителю
-  const nor = g.getAttribute('normal') as THREE.BufferAttribute
-  let sz = 0
-  for (let i = 0; i < n; i++) sz += nor.getZ(i)
-  if (sz < 0) {
-    const idx = g.getIndex()!.array as Uint32Array | Uint16Array
-    for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t }
-    g.computeVertexNormals()
-  }
-  g.userData = { top, halfW }
-  return g
 }
 
 /** Равномерные точки на поверхности (по площади треугольников) */

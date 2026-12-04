@@ -49,15 +49,18 @@ export default function AvatarStudio() {
           {face && (
             <div className="space-y-4 border-t border-white/[0.06] pt-4">
               <Toggle label="Показывать лицо с фото" checked={avatar.showFace} onChange={(v) => s.setAvatar({ showFace: v })} />
-              <Slider label="Объём черт лица" value={avatar.faceDepth} min={0.5} max={1.8} onChange={(v) => s.setAvatar({ faceDepth: v })} format={pct} />
+              <Slider label="Объём (глубина) лица" value={avatar.faceDepth} min={0.6} max={1.5} onChange={(v) => s.setAvatar({ faceDepth: v })} format={pct} />
               <Slider label="Размер лица" value={avatar.faceScale} min={0.85} max={1.2} onChange={(v) => s.setAvatar({ faceScale: v })} format={pct} />
               <Slider label="Высота лица" value={avatar.faceOffsetY} min={-0.015} max={0.015} step={0.0005} onChange={(v) => s.setAvatar({ faceOffsetY: v })} format={(v) => `${(v * 1000).toFixed(1)} мм`} />
             </div>
           )}
-          <p className="text-xs leading-relaxed text-mute">
-            Как это работает: в браузере находятся 478 точек твоего лица с глубиной, из них строится 3D-сетка, а само фото
-            превращается в свет. Тело — базовая модель OMNIA. Точную модель всего тела можно подключить файлом GLB ниже.
-          </p>
+          <details className="group text-xs leading-relaxed text-mute">
+            <summary className="cursor-pointer text-silver">Как это работает и насколько точно</summary>
+            <div className="mt-2 space-y-2">
+              <p>Форма лица и волос строится по глубине каждого пикселя фото (нейросеть Depth Anything V2) и маске «кожа / волосы» (MediaPipe). Опорные точки нужны только для кадрирования и масштаба. Фото под углом уточняют, насколько выступают нос и подбородок. Всё считается в этом браузере.</p>
+              <p>Ограничения: затылок и то, чего нет ни на одном снимке, достраиваются приблизительно; глубина по фото — оценка, а не измерение. Для точной копии головы и тела нужен 3D-скан (приложение-сканер на iPhone/iPad) — загрузи его файлом GLB ниже.</p>
+            </div>
+          </details>
         </Panel>
 
         <Panel title="3D-модель" icon={<Box size={18} />}>

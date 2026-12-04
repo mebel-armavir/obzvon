@@ -118,6 +118,7 @@ export function hologramMaterial(u: AvatarUniforms, opts: { head?: boolean } = {
             * smoothstep(uFaceHalfW + 0.006, uFaceHalfW - 0.03, abs(vObj.x))
             * smoothstep(uFaceTop + 0.004, uFaceTop - 0.03, vObj.y);
           c *= 1.0 - uFaceMask * inFace * 0.9;
+          c *= mix(1.0, 0.55, uFaceMask); // затылок приглушён — главное лицо
         #endif
         c += mix(uColorA, vec3(1.0), 0.5) * edge * 2.0;
         gl_FragColor = vec4(c * uIntensity, 1.0);
@@ -136,11 +137,11 @@ export function faceMaterial(u: AvatarUniforms, map: THREE.Texture) {
     transparent: true,
     depthWrite: false,
     vertexShader: /* glsl */ `
-      attribute float aFade;
-      varying vec2 vUv; varying float vFade;
+      attribute float aFade; attribute float aHair;
+      varying vec2 vUv; varying float vFade; varying float vHair;
       varying vec3 vWorld; varying vec3 vNormalW; varying vec3 vObj;
       void main(){
-        vUv = uv; vFade = aFade; vObj = position;
+        vUv = uv; vFade = aFade; vHair = aHair; vObj = position;
         vec4 wp = modelMatrix * vec4(position, 1.0);
         vWorld = wp.xyz;
         vNormalW = normalize(mat3(modelMatrix) * normal);
@@ -150,7 +151,7 @@ export function faceMaterial(u: AvatarUniforms, map: THREE.Texture) {
     fragmentShader: /* glsl */ `
       ${common}
       uniform sampler2D uMap; uniform vec2 uTexel;
-      varying vec2 vUv; varying float vFade;
+      varying vec2 vUv; varying float vFade; varying float vHair;
       float lum(vec2 uv){ vec3 c = texture2D(uMap, uv).rgb; return dot(c, vec3(0.299, 0.587, 0.114)); }
       void main(){
         float edge;
@@ -168,9 +169,11 @@ export function faceMaterial(u: AvatarUniforms, map: THREE.Texture) {
         float scan = 0.85 + 0.15 * sin(vWorld.y * 900.0 + uTime * 2.0);
         // тени лица — фиолетовые, светлые зоны — голубые
         vec3 base = mix(uColorB, uColorA, smoothstep(0.15, 0.85, l));
-        vec3 c = base * (0.18 + pow(l, 1.4) * 0.95) * scan
-               + mix(uColorA, vec3(1.0), 0.55) * sob * 0.9
-               + uColorA * fres * 0.6;
+        // кожа: тональный рисунок фото сохраняет черты; волосы: пряди светятся по контурам
+        float tone = mix(0.16 + pow(l, 1.25) * 1.05, 0.12 + sob * 1.4, vHair);
+        vec3 c = base * tone * scan
+               + mix(uColorA, vec3(1.0), 0.55) * sob * mix(0.55, 0.35, vHair)
+               + uColorA * fres * 0.55;
         c += mix(uColorA, vec3(1.0), 0.5) * edge * 2.0;
         gl_FragColor = vec4(c * uIntensity * vFade, 1.0);
       }
