@@ -40,6 +40,7 @@ ICONS = {
     "clock": '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',
     "send": '<path d="M21 3 3 10.5l7 2.5 2.5 7z"/><path d="m10 13 4-4"/>',
     "wa": '<path d="M4 20l1.3-3.8A8 8 0 1 1 8 19z"/><path d="M9 9c0 3 3 6 6 6l1-1.5-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2z"/>',
+    "rot": '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4.5h-4.5"/><ellipse cx="12" cy="12" rx="3" ry="8"/>',
     "lock": '<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
 }
 SPRITE = '<svg width="0" height="0" style="position:absolute" aria-hidden="true">' + "".join(
@@ -71,10 +72,15 @@ def head(title, desc, page):
 <title>%(title)s — «Секунда», магазин часов (демо)</title>
 <meta name="description" content="%(desc)s">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;400;500;600&family=Manrope:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400;1,500&family=Inter+Tight:wght@200;300;400;500;600&family=Manrope:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="css/shop.css">
 </head>
 <body data-page="%(pid)s">
+<div class="pre" id="pre" aria-hidden="true"><div class="pre-in">
+  <svg class="pre-dial" viewBox="0 0 120 120"><circle cx="60" cy="60" r="57"/><g class="pre-t"><line x1="60" y1="8" x2="60" y2="15" transform="rotate(0 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(6 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(12 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(18 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(24 60 60)"/><line x1="60" y1="8" x2="60" y2="15" transform="rotate(30 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(36 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(42 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(48 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(54 60 60)"/><line x1="60" y1="8" x2="60" y2="15" transform="rotate(60 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(66 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(72 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(78 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(84 60 60)"/><line x1="60" y1="8" x2="60" y2="15" transform="rotate(90 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(96 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(102 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(108 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(114 60 60)"/><line x1="60" y1="8" x2="60" y2="15" transform="rotate(120 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(126 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(132 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(138 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(144 60 60)"/><line x1="60" y1="8" x2="60" y2="15" transform="rotate(150 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(156 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(162 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(168 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(174 60 60)"/><line x1="60" y1="8" x2="60" y2="15" transform="rotate(180 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(186 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(192 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(198 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(204 60 60)"/><line x1="60" y1="8" x2="60" y2="15" transform="rotate(210 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(216 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(222 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(228 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(234 60 60)"/><line x1="60" y1="8" x2="60" y2="15" transform="rotate(240 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(246 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(252 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(258 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(264 60 60)"/><line x1="60" y1="8" x2="60" y2="15" transform="rotate(270 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(276 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(282 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(288 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(294 60 60)"/><line x1="60" y1="8" x2="60" y2="15" transform="rotate(300 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(306 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(312 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(318 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(324 60 60)"/><line x1="60" y1="8" x2="60" y2="15" transform="rotate(330 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(336 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(342 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(348 60 60)"/><line x1="60" y1="9" x2="60" y2="12" transform="rotate(354 60 60)"/></g><g class="pre-hand"><line x1="60" y1="72" x2="60" y2="12"/><circle cx="60" cy="60" r="2.6"/></g></svg>
+  <b>Секунда</b><span class="pre-n">000</span>
+</div></div>
+<script>try{if(sessionStorage.getItem("sk.pre")||matchMedia("(prefers-reduced-motion: reduce)").matches)document.getElementById("pre").remove()}catch(e){}</script>
 %(sprite)s
 <div class="demo">Демо-концепт, не официальный сайт. «Секунда» — вымышленная марка: модели и цены — образцы для показа работы магазина.</div>
 <header class="hd"><div class="wrap hd-in">
@@ -122,6 +128,7 @@ FOOT = """
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="js/data.js"></script>
 <script src="js/shop.js"></script>
+<script src="js/fx.js"></script>
 %(extra)s</body>
 </html>
 """ % dict(tg=TG, price=CFG["price_start"], i_chat=ic("chat"), i_x=ic("x"), i_send=ic("send"), extra="%(extra)s")
@@ -154,6 +161,16 @@ PAGES["index.html"] = ("Главная", "Интернет-магазин нар
     <div class="acts"><a class="btn" href="katalog.html">Весь каталог %(arr)s</a><a class="btn ghost" href="sravnenie.html">Сравнить модели</a></div>
   </div>
   <div class="sh-bot"><span class="sh-count"></span><nav class="sh-rail" aria-label="Модели"></nav></div>
+</div></section>
+
+<section class="film" id="film" data-slug="grafit" aria-label="Классик Графит: оборот на 360 градусов" data-cursor="Листайте"><div class="film-stick">
+  <canvas class="film-cv" aria-label="Часы «Классик Графит» поворачиваются при прокрутке"></canvas>
+  <div class="film-h" data-at="0-0.16"><small>Один оборот</small><h2 data-split>Классик <b>Графит</b><br>со всех сторон</h2><p>Не 3D в браузере, а 72 кадра студийного рендера — как съёмка на поворотном столе.</p></div>
+  <div class="film-c l" data-at="0.16-0.36"><span>01</span><h3>Циферблат</h3><p>Графитовый «солнечный луч»: от угольного до серого, когда на него падает свет.</p></div>
+  <div class="film-c r" data-at="0.36-0.56"><span>02</span><h3>Безель</h3><p>Рифлёный, полированный: 60 граней ловят свет при каждом повороте.</p></div>
+  <div class="film-c l" data-at="0.56-0.76"><span>03</span><h3>Браслет</h3><p>«Юбилей» из пяти звеньев, скрытая складная застёжка.</p></div>
+  <div class="film-c r" data-at="0.76-1.01"><span>04</span><h3>40 мм · сапфир · 100 м</h3><p>Сапфировое стекло с лупой над датой, автоматический механизм.</p><a class="btn" href="tovar.html?id=klassik-grafit">Смотреть модель %(arr)s</a></div>
+  <div class="film-meta"><span class="film-deg"><b>000</b>°</span><span class="film-bar"><i></i></span><span>360°</span></div>
 </div></section>
 
 <section class="perks wrap rv">
@@ -236,6 +253,7 @@ PAGES["katalog.html"] = ("Каталог", "Каталог наручных ча
 
 PAGES["tovar.html"] = ("Модель", "Страница модели: фотографии, характеристики, отзывы, доставка.", """
 <main class="wrap page" id="product"></main>
+<div id="story"></div>
 <section class="wrap sec" id="related" hidden><div class="sec-h"><h2><span>Посмотрите также</span></h2></div><div class="grid cards" data-list="related"></div></section>
 <div class="buybar" id="buybar" hidden></div>
 <div class="lb" id="lb" hidden><button class="icb lb-x" aria-label="Закрыть">%(x)s</button><img alt=""><button class="icb lb-p" aria-label="Назад">%(chl)s</button><button class="icb lb-n" aria-label="Вперёд">%(chr)s</button></div>
@@ -334,8 +352,9 @@ CRUMB = {
 for fn, (title, desc, body) in PAGES.items():
     d = {k: ic(k) for k in ICONS}
     d["crumbs"] = CRUMB.get(fn, "")
-    extra = ('<script type="importmap">{"imports":{"three":"../../vendor/three/three.module.js","three/addons/":"../../vendor/three/addons/"}}</script>\n'
-             '<script type="module" src="js/show.js"></script>\n') if fn == "index.html" else ""
+    IMAP = '<script type="importmap">{"imports":{"three":"../../vendor/three/three.module.js","three/addons/":"../../vendor/three/addons/"}}</script>\n'
+    extra = {"index.html": IMAP + '<script type="module" src="js/show.js"></script>\n<script src="js/film.js"></script>\n',
+             "tovar.html": IMAP + '<script src="js/anchors.js"></script>\n<script src="js/story.js"></script>\n'}.get(fn, "")
     html = head(title, desc, fn) + (body % d) + FOOT.replace("%(extra)s", extra)
     open(os.path.join(OUT, fn), "w", encoding="utf-8").write(html)
     print("ok", fn)

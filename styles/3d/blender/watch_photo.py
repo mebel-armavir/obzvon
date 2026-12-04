@@ -22,6 +22,7 @@ ap.add_argument("--samples", type=int, default=160)
 ap.add_argument("--pct", type=int, default=100, help="процент разрешения (для пробных)")
 ap.add_argument("--out", default=os.path.join(HERE, "..", "..", "magazin", "sekunda", "img"))
 ap.add_argument("--save-blend", action="store_true")
+ap.add_argument("--frames", type=int, default=72, help="кадров в обороте turn")
 ap.add_argument("--glb", default="", help="только выгрузить модель со всеми вариантами деталей в GLB и выйти")
 A = ap.parse_args(argv)
 OUT = os.path.abspath(A.out)
@@ -397,17 +398,110 @@ if A.glb:
     print("glb", A.glb)
     raise SystemExit(0)
 
+# ---------------------------------------------------------------- прозрачные кадры для сайта-витрины
+# coll — поза «три четверти» (как p34) на прозрачном фоне с тенью; turn — оборот 360° (кадры для прокрутки),
+# последний кадр оборота совпадает с coll; fronthi — фронт крупно (для наезда на детали); back — задняя крышка без логотипа.
+from bpy_extras.object_utils import world_to_camera_view
+import json
+TRANSP = ("coll", "turn", "fronthi", "back")
+catcher = None
+def transparent(on):
+    global catcher
+    scene.render.film_transparent = on
+    scene.render.image_settings.file_format = "PNG" if on else "JPEG"
+    scene.render.image_settings.color_mode = "RGBA" if on else "RGB"
+    BACKDROP.visible_camera = not on          # фон остаётся в отражениях стали, но не в кадре
+    BACKDROP.visible_shadow = not on          # и не затеняет ловушку тени
+    if on and catcher is None:
+        bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=0.22)
+        catcher = obj("ShadowCatcher", bm, M_PAPER, False)
+        catcher.location.z = 0.0003
+        catcher.is_shadow_catcher = True
+    if catcher:
+        catcher.hide_render = not on
+
+TURN_F = A.frames
+def pose_cam(yaw, tilt, elev, azim, fill, fstop=10):
+    lo, hi = pose(yaw, tilt, 0.0)
+    c = (lo + hi) / 2
+    return lo, hi, c
+
+ANCH = {"dial": (0, 0, 1.6), "date": (12.1, 0, 1.6), "bezel": (0, 19.2, 5.4), "crown": (26.3, 0, -0.4),
+        "lug": (-12.0, 21.0, 2.4), "bracelet": (0, 40.0, -6.0), "clasp": (0, 0, -49.0),
+        "back": (0, 0, -7.15), "back_r": (8.9, 0, -7.15)}
+def anchors():
+    bpy.context.view_layer.update()
+    out = {}
+    for k, v in ANCH.items():
+        p = world_to_camera_view(scene, CAM, ROOT.matrix_world @ Vector(v))
+        out[k] = [round(p.x, 4), round(1 - p.y, 4)]
+    return out
+
+def frame_cam():
+    """Камера для coll/turn: как p34, но кадр шире, чтобы при обороте браслет не выходил за край."""
+    lo, hi = pose(-30, 16, 0.0)
+    c = (lo + hi) / 2
+    aim((c.x, c.y, c.z), 14, -4, hi.z, 0.66, (0, 0.01), 11)
+
+def render_to(path, w, h, samples):
+    scene.render.resolution_x, scene.render.resolution_y = w, h
+    scene.render.resolution_percentage = A.pct
+    scene.cycles.samples = samples
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+
 ids = [x for x in A.only.split(",") if x] or list(PRODUCTS)
 views = [x for x in A.views.split(",") if x]
+AJ = os.path.join(OUT, "anchors.json")
+anch = json.load(open(AJ)) if os.path.exists(AJ) else {}
 for pid in ids:
     set_variant(PRODUCTS[pid])
     for v in views:
-        w, h = shot(v)
-        scene.render.resolution_x, scene.render.resolution_y = w, h
-        scene.render.resolution_percentage = A.pct
-        scene.render.filepath = os.path.join(OUT, "%s_%s.jpg" % (pid, v))
-        bpy.ops.render.render(write_still=True)
+        if v not in TRANSP:
+            transparent(False)
+            w, h = shot(v)
+            scene.render.resolution_x, scene.render.resolution_y = w, h
+            scene.render.resolution_percentage = A.pct
+            scene.render.filepath = os.path.join(OUT, "%s_%s.jpg" % (pid, v))
+            bpy.ops.render.render(write_still=True)
+            print("rendered", pid, v, flush=True)
+            continue
+        transparent(True)
+        STONE.hide_render = True
+        OB["Caseback_Logo"].hide_render = OB["Caseback_Serial"].hide_render = (v == "back")
+        if v == "coll":
+            frame_cam(); pose(-30, 16, 0.0)
+            render_to(os.path.join(OUT, "%s_coll.png" % pid), 1000, 1250, A.samples)
+            anch["coll"] = anchors()
+        elif v == "turn":
+            os.makedirs(os.path.join(OUT, "turn"), exist_ok=True)
+            frame_cam()
+            for i in range(TURN_F):
+                yaw = -30 - 360 + 360 * i / (TURN_F - 1)
+                pose(yaw, 16, 0.0)
+                render_to(os.path.join(OUT, "turn", "%s_%03d.png" % (pid, i)), 800, 1000, A.samples)
+                print("rendered", pid, "turn", i, flush=True)
+        elif v == "fronthi":
+            lo, hi = pose(0, 6, 0.0)
+            c = (lo + hi) / 2
+            aim((c.x, c.y, c.z), 5, 0, hi.z, 0.80, (0, 0.0), 12)
+            render_to(os.path.join(OUT, "%s_fronthi.png" % pid), 1400, 1750, A.samples)
+            anch["fronthi"] = anchors()
+        elif v == "back":
+            # без браслета: иначе замкнутый браслет закрывает крышку; голова часов крупно
+            hid = [(o, o.hide_render) for o in OB if o.name.startswith(("Bracelet", "Clasp")) or "Oyster" in o.name]
+            for o, _ in hid:
+                o.hide_render = True
+            lo, hi = pose(180, 6, 0.0)
+            c = (lo + hi) / 2
+            aim((c.x, c.y, c.z), 5, 0, hi.z, 0.66, (0, 0.0), 12)
+            render_to(os.path.join(OUT, "%s_back.png" % pid), 1000, 1250, A.samples)
+            anch["back"] = anchors()
+            for o, h in hid:
+                o.hide_render = h
         print("rendered", pid, v, flush=True)
+        json.dump(anch, open(AJ, "w"), indent=1)
+    OB["Caseback_Logo"].hide_render = OB["Caseback_Serial"].hide_render = False
 
 if A.save_blend:
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "watch_photo.blend"), compress=True)

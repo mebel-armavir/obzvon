@@ -107,4 +107,6 @@ create table subscribers (email text primary key, created_at timestamptz default
 - `index.html`, `katalog.html`, `tovar.html`, `korzina.html`, `izbrannoe.html`, `sravnenie.html`, `oformlenie.html`,
   `kabinet.html`, `dostavka.html`, `otzyvy.html` — собираются скриптом `styles/magazin/build_pages.py` (общая шапка, меню, подвал, помощник).
 - `css/shop.css` — оформление и анимации; `js/data.js` — товары и настройки; `js/shop.js` — логика и API.
+- `js/fx.js` — эффекты движения (прелоадер, прокрутка, курсор, переходы); `js/show.js`, `js/film.js` — витрины главной;
+  `js/story.js`, `js/viewer.js`, `js/anchors.js` — история модели, 360°, примерка, гравировка. Серверу они не нужны.
 - `img/` — фото часов: рендеры из Blender (`styles/3d/blender/watch_photo.py`), переведённые в WebP скриптом `styles/magazin/webp.py`.

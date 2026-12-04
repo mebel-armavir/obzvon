@@ -27,7 +27,7 @@ const NM = MODELS.length, N = NM + 2;           // вступление + мод
 const $ = (s) => sec.querySelector(s);
 sec.style.setProperty("--len", N * 92 + "vh");
 $(".sh-words").innerHTML = MODELS.map((p, i) => `<span class="bw" data-step="${i + 1}">${LOOK[p.slug].word}</span>`).join("");
-$(".sh-photos").innerHTML = MODELS.map((p, i) => `<img data-step="${i + 1}" src="img/${p.slug}_p34_s.webp" alt="" decoding="async">`).join("");
+$(".sh-photos").innerHTML = MODELS.map((p, i) => `<img data-step="${i + 1}" src="img/${p.slug}_coll_s.webp" alt="" decoding="async">`).join("");
 $(".sh-panels").innerHTML = MODELS.map((p, i) => `
   <div class="sh-l" data-step="${i + 1}">
     <span class="sh-k">${String(i + 1).padStart(2, "0")} — линия «${esc(p.line)}»${p.isNew ? ' <em>новинка</em>' : ""}</span>
