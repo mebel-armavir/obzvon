@@ -28,7 +28,8 @@ from ..services.audit import audit
 router = APIRouter(prefix="/api/device", tags=["device"])
 
 # Ключ в интерфейсе → переменная настроек
-SECRETS = {"anthropic_api_key": "ANTHROPIC_API_KEY", "telegram_bot_token": "TELEGRAM_BOT_TOKEN",
+SECRETS = {"anthropic_api_key": "ANTHROPIC_API_KEY", "gemini_api_key": "GEMINI_API_KEY", "groq_api_key": "GROQ_API_KEY",
+           "openrouter_api_key": "OPENROUTER_API_KEY", "telegram_bot_token": "TELEGRAM_BOT_TOKEN",
            "telegram_owner_chat_id": "TELEGRAM_OWNER_CHAT_ID"}
 _pending_restore: Path | None = None
 
@@ -88,6 +89,9 @@ def secrets_status():
 
 class SecretsIn(BaseModel):
     anthropic_api_key: str | None = Field(default=None, max_length=500)
+    gemini_api_key: str | None = Field(default=None, max_length=500)
+    groq_api_key: str | None = Field(default=None, max_length=500)
+    openrouter_api_key: str | None = Field(default=None, max_length=500)
     telegram_bot_token: str | None = Field(default=None, max_length=200)
     telegram_owner_chat_id: str | None = Field(default=None, max_length=50)
 

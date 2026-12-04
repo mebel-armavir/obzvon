@@ -21,7 +21,7 @@ MTOK = Decimal(1_000_000)
 
 def cost_usd(provider: str, model: str, input_tokens: int, output_tokens: int,
              cache_read: int = 0, cache_write: int = 0, web_searches: int = 0) -> Decimal:
-    if provider == "ollama":  # локальная модель — денег не стоит
+    if provider in {"ollama", "groq", "openrouter", "gemini"}:  # локальная и бесплатные тарифы — денег не стоят
         return Decimal("0")
     pin, pout = PRICES.get(model, FALLBACK_PRICE)
     total = (

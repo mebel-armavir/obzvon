@@ -25,7 +25,8 @@ DEFAULTS: dict[str, Any] = {
         "standard": "claude-sonnet-5-5",
         "power": "claude-opus-5-5",
     },
-    "provider": "anthropic",           # anthropic / ollama
+    "provider": "anthropic",           # anthropic / ollama / groq / openrouter / gemini
+    "free_model": "",                  # своя модель для бесплатного сервиса (пусто = по умолчанию)
     "ollama_model": "qwen2.5:7b",
     # Отчёты и уведомления
     "timezone": "Europe/Moscow",

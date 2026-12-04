@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     # ИИ-провайдеры
     anthropic_api_key: str | None = None
     ollama_url: str | None = None  # например http://localhost:11434
+    # Бесплатные нейросети (API, совместимое с OpenAI): ключ бесплатный, у сервисов есть дневные лимиты
+    groq_api_key: str | None = None
+    openrouter_api_key: str | None = None
+    gemini_api_key: str | None = None
 
     # Внешние каналы (используются только после подтверждения владельца)
     whatsapp_token: str | None = None

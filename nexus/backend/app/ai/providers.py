@@ -323,6 +323,158 @@ class OllamaProvider:
                          input_tokens=data.get("prompt_eval_count", 0), output_tokens=data.get("eval_count", 0))
 
 
+# ───────────────────── Бесплатные нейросети (формат OpenAI) ─────────────────────
+
+# Сервисы с бесплатным тарифом. Названия моделей у них меняются — их можно поменять в «Настройки → ИИ-модели».
+FREE_PRESETS: dict[str, dict] = {
+    "groq": {"name": "Groq", "url": "https://api.groq.com/openai/v1/chat/completions",
+             "model": "llama-3.3-70b-versatile", "key_attr": "groq_api_key", "max_tokens": 8000},
+    "openrouter": {"name": "OpenRouter", "url": "https://openrouter.ai/api/v1/chat/completions",
+                   "model": "meta-llama/llama-3.3-70b-instruct:free", "key_attr": "openrouter_api_key", "max_tokens": 8000},
+    "gemini": {"name": "Google Gemini", "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+               "model": "gemini-2.5-flash", "key_attr": "gemini_api_key", "max_tokens": 8000},
+}
+
+NO_WEB_NOTE = ("\n\n[Ограничение этой модели: у тебя НЕТ доступа к интернету и поиску. Не выдумывай факты, цифры, адреса, "
+               "телефоны, цены и ссылки. Если нужны актуальные данные — прямо скажи, что проверить не можешь, "
+               "и предложи владельцу проверить вручную.]")
+
+
+def _clean_schema(x: Any) -> Any:
+    """Убрать ключевые слова JSON-схемы, которые бесплатные API понимают плохо."""
+    if isinstance(x, dict):
+        return {k: _clean_schema(v) for k, v in x.items() if k not in {"additionalProperties", "strict"}}
+    if isinstance(x, list):
+        return [_clean_schema(v) for v in x]
+    return x
+
+
+class OpenAICompatProvider:
+    """Бесплатные нейросети (Groq, OpenRouter, Gemini) через формат chat/completions.
+
+    Инструменты агентов поддерживаются (function calling). Веб-поиска нет — агенту об этом честно сообщается.
+    Блоки ответа хранятся в «claude-формате» (text / tool_use), чтобы цикл агента работал одинаково.
+    """
+
+    def __init__(self, preset: str, api_key: str, model: str | None = None,
+                 client: httpx.Client | None = None, retries: int = 3):
+        self.preset = FREE_PRESETS[preset]
+        self.name = preset
+        self.api_key = api_key
+        self.model = model or self.preset["model"]
+        self.client = client or httpx.Client(timeout=300.0)
+        self.retries = retries
+
+    @staticmethod
+    def _to_openai(system: str, messages: list[dict]) -> list[dict]:
+        out: list[dict] = [{"role": "system", "content": system}]
+        for m in messages:
+            c = m["content"]
+            if isinstance(c, str):
+                out.append({"role": m["role"], "content": c})
+                continue
+            if m["role"] == "assistant":
+                text = "".join(b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") == "text")
+                calls = [{"id": b["id"], "type": "function",
+                          "function": {"name": b["name"], "arguments": json.dumps(b.get("input") or {}, ensure_ascii=False)}}
+                         for b in c if isinstance(b, dict) and b.get("type") == "tool_use"]
+                msg: dict[str, Any] = {"role": "assistant", "content": text or None}
+                if calls:
+                    msg["tool_calls"] = calls
+                if text or calls:
+                    out.append(msg)
+            else:
+                texts = []
+                for b in c:
+                    if not isinstance(b, dict):
+                        continue
+                    if b.get("type") == "tool_result":
+                        cont = b.get("content")
+                        if not isinstance(cont, str):
+                            cont = json.dumps(cont, ensure_ascii=False)
+                        out.append({"role": "tool", "tool_call_id": b["tool_use_id"], "content": cont})
+                    elif b.get("type") == "text":
+                        texts.append(b.get("text", ""))
+                if texts:
+                    out.append({"role": "user", "content": "\n".join(texts)})
+        return out
+
+    def complete(self, *, model, system, messages, tools, max_tokens, effort, json_schema=None, allow_web=False):
+        # model из шлюза — имя Claude-уровня; здесь используется модель выбранного бесплатного сервиса
+        sys_text = system
+        if allow_web:
+            sys_text += NO_WEB_NOTE
+        if json_schema:
+            sys_text += ("\n\nОтветь ТОЛЬКО одним JSON-объектом без пояснений и без обрамления ```, строго по схеме:\n"
+                         + json.dumps(json_schema, ensure_ascii=False))
+        body: dict[str, Any] = {"model": self.model, "messages": self._to_openai(sys_text, messages),
+                                "max_tokens": min(max_tokens, self.preset["max_tokens"])}
+        if tools:
+            body["tools"] = [{"type": "function", "function": {"name": t["name"], "description": t.get("description", ""),
+                                                                 "parameters": _clean_schema(t["input_schema"])}} for t in tools]
+        headers = {"authorization": f"Bearer {self.api_key}", "content-type": "application/json"}
+        import time
+        last: LLMError | None = None
+        for attempt in range(self.retries + 1):
+            try:
+                r = self.client.post(self.preset["url"], headers=headers, content=json.dumps(body))
+            except httpx.HTTPError as e:
+                last = LLMError(f"Нет связи с {self.preset['name']}. Проверьте интернет (или сервис недоступен в вашем регионе).", retryable=True)
+                last.__cause__ = e
+            else:
+                if r.status_code == 200:
+                    return self._parse(r.json())
+                last = self._error(r)
+                if not last.retryable:
+                    raise last
+            if attempt < self.retries:
+                time.sleep(min(2 ** (attempt + 1), 15))
+        raise last  # type: ignore[misc]
+
+    def _error(self, r: httpx.Response) -> LLMError:
+        try:
+            j = r.json()
+            j = j[0] if isinstance(j, list) and j else j
+            msg = (j.get("error") or {}).get("message", "") if isinstance(j, dict) else ""
+        except ValueError:
+            msg = ""
+        name, code = self.preset["name"], r.status_code
+        if code in (401, 403) and ("location" in msg.lower() or "region" in msg.lower() or "country" in msg.lower()):
+            return LLMError(f"{name} недоступен в вашем регионе: {msg[:200]}. Попробуйте другой сервис в «Настройки → ИИ-модели».")
+        if code in (401, 403):
+            return LLMError(f"Ключ {name} недействителен или нет доступа. Проверьте ключ. {msg[:200]}")
+        if code == 404:
+            return LLMError(f"Модель {self.model} не найдена в {name}. Укажите другую в «Настройки → ИИ-модели». {msg[:200]}")
+        if code in (400, 413, 422):
+            return LLMError(f"Некорректный запрос к ИИ ({name}): {msg[:300]}")
+        if code == 429:
+            return LLMError(f"Бесплатный лимит {name} исчерпан (после повторов). Подождите или смените сервис. {msg[:150]}", retryable=True)
+        return LLMError(f"Ошибка сервера {name} ({code}). {msg[:150]}", retryable=code >= 500)
+
+    def _parse(self, d: dict) -> LLMResult:
+        ch = (d.get("choices") or [{}])[0]
+        m = ch.get("message") or {}
+        text = m.get("content") or ""
+        blocks: list[dict] = [{"type": "text", "text": text}] if text else []
+        uses: list[ToolUse] = []
+        for i, tc in enumerate(m.get("tool_calls") or []):
+            fn = tc.get("function") or {}
+            try:
+                args = json.loads(fn.get("arguments") or "{}")
+            except json.JSONDecodeError:
+                args = {}
+            tid = tc.get("id") or f"call_{i}_{fn.get('name', '')}"
+            uses.append(ToolUse(id=tid, name=fn.get("name", ""), input=args if isinstance(args, dict) else {}))
+            blocks.append({"type": "tool_use", "id": tid, "name": fn.get("name", ""), "input": uses[-1].input})
+        fr = ch.get("finish_reason") or "stop"
+        stop = "tool_use" if (uses or fr == "tool_calls") else {"length": "max_tokens", "content_filter": "refusal"}.get(fr, "end_turn")
+        u = d.get("usage") or {}
+        return LLMResult(text=text, stop_reason=stop if uses or stop != "tool_use" else "end_turn", model=d.get("model") or self.model,
+                         content=blocks or [{"type": "text", "text": ""}], tool_uses=uses,
+                         input_tokens=int(u.get("prompt_tokens") or 0), output_tokens=int(u.get("completion_tokens") or 0),
+                         refusal=(fr == "content_filter"))
+
+
 def parse_json(text: str) -> dict:
     """Структурированный ответ модели → dict (с защитой от обрамления ```json)."""
     s = text.strip()

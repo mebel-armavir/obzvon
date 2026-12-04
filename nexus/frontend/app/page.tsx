@@ -100,7 +100,7 @@ export default function Dashboard() {
               </div>
             </div>
             <div className="rounded-2xl bg-black/30 px-4 py-1 ring-1 ring-white/[0.06]">
-              <Readout label="Провайдер" value={d.ai.ready ? (d.ai.provider === "anthropic" ? "Claude API" : "Ollama") : "не подключён"} tone={d.ai.ready ? "ok" : "warn"} />
+              <Readout label="Провайдер" value={d.ai.ready ? ({ anthropic: "Claude API", ollama: "Ollama", gemini: "Gemini (бесплатно)", groq: "Groq (бесплатно)", openrouter: "OpenRouter (бесплатно)" } as Record<string, string>)[d.ai.provider] || d.ai.provider : "не подключён"} tone={d.ai.ready ? "ok" : "warn"} />
               <Readout label="Модель CORE" value={d.ai.core_model} mono />
               <Readout label="Фоновая работа" value={d.budget.emergency_stop ? "остановлена" : d.budget.budget_paused ? "пауза (бюджет)" : "в норме"} tone={d.budget.emergency_stop ? "bad" : d.budget.budget_paused ? "warn" : "ok"} />
               <Readout label="Сбои задач за неделю" value={d.failed_jobs_week} tone={d.failed_jobs_week ? "bad" : undefined} />
@@ -139,7 +139,7 @@ export default function Dashboard() {
 
       {!d.ai.ready && (
         <Notice tone="warn" icon={<AlertTriangle className="h-5 w-5" />} className="mb-5">
-          <b>ИИ не подключён.</b> Агенты не будут работать, пока не задан ключ Claude{DEVICE ? <> — добавьте его в <Link className="underline" href="/settings/#keys">«Настройки → Ключи»</Link>. </> : <>: <code className="mono">ANTHROPIC_API_KEY</code> в файле <code className="mono">.env</code>. </>}
+          <b>ИИ не подключён.</b> Агенты не будут работать, пока не подключён ИИ{DEVICE ? <> — вставьте бесплатный ключ (Gemini или Groq) в <Link className="underline" href="/settings/#keys">«Настройки → Ключи»</Link>. </> : <>: <code className="mono">ANTHROPIC_API_KEY</code> в файле <code className="mono">.env</code>. </>}
           CRM, финансы, память, подтверждения и отчёты работают и без ИИ. <Link className="text-cyan underline" href="/settings/">Подробнее в настройках</Link>.
         </Notice>
       )}

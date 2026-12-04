@@ -30,7 +30,9 @@ export default function SettingsPage() {
   const pwa = useAction();
   const [gfx, setGfx] = useState<"auto" | "low" | "high">("auto");
   useEffect(() => { setGfx(getGfxMode()); }, []);
-  useEffect(() => { if (data) setS({ ...data.settings, niches: data.settings.niches.join("\n"), cities: data.settings.cities.join("\n"), countries: data.settings.countries.join("\n") }); }, [data]);
+  // Повторная загрузка (например, после сохранения ключа) не затирает несохранённые правки — обновляется только провайдер
+  useEffect(() => { if (data) setS((prev: any) => prev ? { ...prev, provider: data.settings.provider } : { ...data.settings, niches: data.settings.niches.join("\n"), cities: data.settings.cities.join("\n"), countries: data.settings.countries.join("\n") }); }, [data]);
+  useEffect(() => { window.addEventListener("nexus:status", reload); return () => window.removeEventListener("nexus:status", reload); }, [reload]);
   if (!data || !s) return <Spinner />;
   const set = (k: string, v: any) => { setS({ ...s, [k]: v }); setOk(false); };
   const save = () => a.run(async () => {
@@ -91,7 +93,7 @@ export default function SettingsPage() {
 
           <Block id="models" icon={Bot} title="ИИ-модели" color="#8957ff">
             <div className="space-y-3">
-              <Field label="Провайдер"><Select value={s.provider} onChange={(e) => set("provider", e.target.value)}><option value="anthropic">Claude (Anthropic API)</option><option value="ollama">Ollama (локально, без интернета и инструментов)</option></Select></Field>
+              <Field label="Провайдер"><Select value={s.provider} onChange={(e) => set("provider", e.target.value)}><option value="gemini">Google Gemini (бесплатно, лимит в день)</option><option value="groq">Groq (бесплатно, лимит в день)</option><option value="openrouter">OpenRouter (бесплатные модели)</option><option value="anthropic">Claude (Anthropic API), платно</option><option value="ollama">Ollama (локально, без интернета и инструментов)</option></Select></Field>
               <div className="grid gap-3 md:grid-cols-3">
                 {(["economy", "standard", "power"] as const).map((t, i) => (
                   <div key={t} className="rounded-xl bg-white/[0.02] p-3 ring-1 ring-white/[0.05]">
@@ -102,6 +104,12 @@ export default function SettingsPage() {
                   </div>
                 ))}
               </div>
+              {["gemini", "groq", "openrouter"].includes(s.provider) && (
+                <Field label="Модель бесплатного сервиса (пусто — по умолчанию)">
+                  <Input className="mono text-xs" placeholder={{ gemini: "gemini-2.5-flash", groq: "llama-3.3-70b-versatile", openrouter: "meta-llama/llama-3.3-70b-instruct:free" }[s.provider as string]} value={s.free_model || ""} onChange={(e) => set("free_model", e.target.value)} />
+                  <span className="mt-1 block text-[11px] text-dim">Бесплатные сервисы иногда переименовывают модели. Если пришла ошибка «модель не найдена» — впишите актуальное имя из их списка.</span>
+                </Field>
+              )}
               <Field label="Модель Ollama"><Input value={s.ollama_model} onChange={(e) => set("ollama_model", e.target.value)} /></Field>
             </div>
           </Block>
@@ -154,12 +162,16 @@ export default function SettingsPage() {
 /** Версия для iPad: ключи Claude и Telegram вводятся здесь и хранятся только на устройстве. */
 function Keys() {
   const { data, reload } = useApi<any>("/device/secrets");
-  const [f, setF] = useState({ anthropic_api_key: "", telegram_bot_token: "", telegram_owner_chat_id: "" });
+  const EMPTY = { gemini_api_key: "", groq_api_key: "", openrouter_api_key: "", anthropic_api_key: "", telegram_bot_token: "", telegram_owner_chat_id: "" };
+  const [f, setF] = useState(EMPTY);
   const [saved, setSaved] = useState(false);
   const a = useAction();
   const save = (body: Record<string, string>) => a.run(async () => {
     await api("/device/secrets", { method: "PUT", body });
-    setF({ anthropic_api_key: "", telegram_bot_token: "", telegram_owner_chat_id: "" });
+    // Сохранили ключ бесплатного сервиса — сразу включаем его как «мозг» помощника
+    const free = (["gemini", "groq", "openrouter"] as const).find((k) => body[`${k}_api_key`]);
+    if (free) await api("/settings", { method: "PATCH", body: { provider: free } });
+    setF(EMPTY);
     setSaved(true);
     reload();
     window.dispatchEvent(new Event("nexus:status"));
@@ -177,9 +189,12 @@ function Keys() {
     </div>
   );
   return (
-    <Block id="keys" icon={KeyRound} title="Ключи" color="#8957ff" hint="Хранятся только на этом устройстве и никогда не показываются обратно. Claude — платно по использованию, без абонплаты.">
+    <Block id="keys" icon={KeyRound} title="Ключи" color="#8957ff" hint="Хранятся только на этом устройстве и никогда не показываются обратно. Нужен один ключ: Gemini, Groq и OpenRouter бесплатные, Claude — платный.">
       <div className="grid gap-3">
-        {Row({ k: "anthropic_api_key", label: "Ключ Claude (Anthropic API)", hint: "console.anthropic.com → API Keys → Create Key", ph: "sk-ant-…" })}
+        {Row({ k: "gemini_api_key", label: "Google Gemini — БЕСПЛАТНО", hint: "aistudio.google.com → Get API key. Из некоторых стран не открывается", ph: "AIza…" })}
+        {Row({ k: "groq_api_key", label: "Groq — БЕСПЛАТНО", hint: "console.groq.com → API Keys → Create API Key", ph: "gsk_…" })}
+        {Row({ k: "openrouter_api_key", label: "OpenRouter — бесплатные модели", hint: "openrouter.ai → Keys → Create Key; выберите модель с пометкой :free", ph: "sk-or-…" })}
+        {Row({ k: "anthropic_api_key", label: "Claude (Anthropic API) — ПЛАТНО", hint: "console.anthropic.com → API Keys. Нужен пополненный баланс", ph: "sk-ant-…" })}
         <div className="grid gap-3 md:grid-cols-2">
           {Row({ k: "telegram_bot_token", label: "Telegram: токен бота (необязательно)", hint: "@BotFather → /newbot", ph: "123456:ABC…" })}
           {Row({ k: "telegram_owner_chat_id", label: "Telegram: ваш chat id", hint: "узнать у @userinfobot", ph: "123456789" })}

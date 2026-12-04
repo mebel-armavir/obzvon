@@ -19,7 +19,7 @@ from ..models import ApiUsage, Mission
 from ..services import budget
 from ..services import settings as st
 from .pricing import cost_usd
-from .providers import AnthropicProvider, LLMError, RawAnthropicProvider, LLMResult, OllamaProvider, Provider, ProviderNotConfigured
+from .providers import FREE_PRESETS, AnthropicProvider, OpenAICompatProvider, LLMError, RawAnthropicProvider, LLMResult, OllamaProvider, Provider, ProviderNotConfigured
 
 log = logging.getLogger("nexus.ai")
 
@@ -43,18 +43,35 @@ def get_provider(db: Session) -> Provider:
         if not cfg.ollama_url:
             raise ProviderNotConfigured("Выбран провайдер Ollama, но OLLAMA_URL не задан.")
         return OllamaProvider(cfg.ollama_url, st.get(db, "ollama_model"))
+    if choice in FREE_PRESETS:
+        key = getattr(cfg, FREE_PRESETS[choice]["key_attr"])
+        if not key:
+            raise ProviderNotConfigured(f"Выбран {FREE_PRESETS[choice]['name']}, но ключ не задан: «Настройки → Ключи».")
+        return OpenAICompatProvider(choice, key, st.get(db, "free_model") or None)
     if not cfg.anthropic_api_key:
         raise ProviderNotConfigured(
-            "ИИ не подключён: добавьте ключ Claude (на iPad — «Настройки → Ключи», на компьютере — ANTHROPIC_API_KEY в .env).")
+            "ИИ не подключён: на iPad добавьте бесплатный ключ (Groq или Gemini) в «Настройки → Ключи»; на компьютере — GROQ_API_KEY, GEMINI_API_KEY или ANTHROPIC_API_KEY в .env.")
     if cfg.device_mode:  # браузер / iPad: без SDK, прямой запрос к API
         return RawAnthropicProvider(cfg.anthropic_api_key)
     return AnthropicProvider(cfg.anthropic_api_key)
+
+
+def provider_ready(db: Session) -> bool:
+    cfg = get_settings()
+    choice = st.get(db, "provider")
+    if choice == "ollama":
+        return bool(cfg.ollama_url)
+    if choice in FREE_PRESETS:
+        return bool(getattr(cfg, FREE_PRESETS[choice]["key_attr"]))
+    return bool(cfg.anthropic_api_key)
 
 
 def provider_status(db: Session) -> dict:
     cfg = get_settings()
     return {
         "provider": st.get(db, "provider"),
+        "ready": provider_ready(db),
+        "free": st.get(db, "provider") in FREE_PRESETS or st.get(db, "provider") == "ollama",
         "anthropic_configured": bool(cfg.anthropic_api_key),
         "ollama_configured": bool(cfg.ollama_url),
         "model_tiers": st.get(db, "model_tiers"),
@@ -62,6 +79,9 @@ def provider_status(db: Session) -> dict:
 
 
 def model_for(db: Session, tier: str) -> str:
+    choice = st.get(db, "provider")
+    if choice in FREE_PRESETS:
+        return st.get(db, "free_model") or FREE_PRESETS[choice]["model"]
     tiers = st.get(db, "model_tiers") or {}
     return tiers.get(tier) or tiers.get("standard") or "claude-sonnet-5-5"
 

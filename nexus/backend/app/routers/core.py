@@ -28,7 +28,7 @@ def get_dashboard(db: Session = Depends(get_db)):
     data = dashboard.overview(db)
     data["ai"] = gateway.provider_status(db)
     ai = data["ai"]
-    ai_ready = ai["anthropic_configured"] if ai["provider"] == "anthropic" else ai["ollama_configured"]
+    ai_ready = ai["ready"]
     data["ai"]["ready"] = ai_ready
     data["ai"]["core_model"] = gateway.model_for(db, "power")
     last = agent_state.last_tasks(db)
@@ -127,7 +127,7 @@ def list_agents(db: Session = Depends(get_db)):
     last = agent_state.last_tasks(db)
     planning = agent_state.planning_missions(db)
     ai = gateway.provider_status(db)
-    ai_ready = ai["anthropic_configured"] if ai["provider"] == "anthropic" else ai["ollama_configured"]
+    ai_ready = ai["ready"]
     out = []
     for a in registry.AGENTS + registry.COUNCIL:
         row = db.query(Agent).filter_by(key=a.key).first()

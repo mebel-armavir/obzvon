@@ -308,7 +308,13 @@ def integrations(db: Session) -> list[dict]:
     if cfg.device_mode:  # версия для iPad: ключи вводятся в интерфейсе, часть каналов в браузере недоступна
         na = "недоступно в версии для iPad"
         return [
-            {"key": "anthropic", "name": "Claude (Anthropic API)", "configured": bool(cfg.anthropic_api_key),
+            {"key": "gemini", "name": "Google Gemini (бесплатный лимит)", "configured": bool(cfg.gemini_api_key),
+             "need": "бесплатный ключ aistudio.google.com → «Настройки → Ключи»"},
+            {"key": "groq", "name": "Groq (бесплатный лимит)", "configured": bool(cfg.groq_api_key),
+             "need": "бесплатный ключ console.groq.com → «Настройки → Ключи»"},
+            {"key": "openrouter", "name": "OpenRouter (бесплатные модели)", "configured": bool(cfg.openrouter_api_key),
+             "need": "бесплатный ключ openrouter.ai → «Настройки → Ключи»"},
+            {"key": "anthropic", "name": "Claude (Anthropic API), платно", "configured": bool(cfg.anthropic_api_key),
              "need": "ключ с console.anthropic.com → «Настройки → Ключи»"},
             {"key": "telegram", "name": "Уведомления в Telegram", "configured": bool(cfg.telegram_bot_token and cfg.telegram_owner_chat_id),
              "need": "токен бота и chat id → «Настройки → Ключи»"},
@@ -356,7 +362,7 @@ def retry_job(jid: int, db: Session = Depends(get_db)):
 EDITABLE = {
     "autonomy_enabled": bool, "research_interval_hours": int, "niches": list, "cities": list, "countries": list,
     "services": str, "owner_name": str, "daily_budget_usd": float, "monthly_budget_usd": float,
-    "default_mission_budget_usd": float, "budget_alert_ratio": float, "model_tiers": dict, "provider": str,
+    "default_mission_budget_usd": float, "budget_alert_ratio": float, "model_tiers": dict, "provider": str, "free_model": str,
     "ollama_model": str, "timezone": str, "daily_report_time": str, "weekly_report_day": int, "notify_telegram": bool,
 }
 
@@ -395,8 +401,8 @@ def patch_settings(body: dict[str, Any], db: Session = Depends(get_db)):
                 ZoneInfo(v)
             except Exception:
                 raise HTTPException(400, "Неизвестный часовой пояс")
-        if k == "provider" and v not in {"anthropic", "ollama"}:
-            raise HTTPException(400, "Провайдер: anthropic или ollama")
+        if k == "provider" and v not in {"anthropic", "ollama", "groq", "openrouter", "gemini"}:
+            raise HTTPException(400, "Провайдер: anthropic, ollama, groq, openrouter или gemini")
         if k == "model_tiers" and not (set(v) <= {"economy", "standard", "power"} and all(isinstance(x, str) for x in v.values())):
             raise HTTPException(400, "Модели: economy/standard/power")
         if typ is list:

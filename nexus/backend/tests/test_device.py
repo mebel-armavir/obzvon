@@ -52,7 +52,8 @@ def test_secrets_saved_never_returned(dev):
     assert dev.get("/api/device/secrets").status_code == 401
     _login(dev)
     r = dev.put("/api/device/secrets", json={"anthropic_api_key": "sk-ant-test-123"})
-    assert r.json() == {"anthropic_api_key": True, "telegram_bot_token": False, "telegram_owner_chat_id": False}
+    assert r.json() == {"anthropic_api_key": True, "gemini_api_key": False, "groq_api_key": False, "openrouter_api_key": False,
+                        "telegram_bot_token": False, "telegram_owner_chat_id": False}
     assert "sk-ant-test-123" not in r.text
     assert get_settings().anthropic_api_key == "sk-ant-test-123"
     st = dev.get("/api/settings").json()
