@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>OMNIA — 5 вариантов дизайна</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#05060a;color:#e8ecf4;font-family:-apple-system,"SF Pro Display","Segoe UI",Roboto,sans-serif;padding:32px 16px 64px}
+header{max-width:1200px;margin:0 auto 28px;text-align:center}
+header h1{font-size:28px;letter-spacing:.3em;font-weight:300}
+header p{color:#8a93a6;margin-top:10px;font-size:15px;line-height:1.5}
+.grid{display:flex;flex-wrap:wrap;gap:36px 28px;justify-content:center;max-width:1700px;margin:0 auto}
+.item{display:flex;flex-direction:column;align-items:center;gap:14px}
+.item h2{font-size:18px;font-weight:600}
+.item .desc{color:#8a93a6;font-size:13px;max-width:300px;text-align:center;line-height:1.45}
+.num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;margin-right:8px;font-size:13px;color:#000;background:var(--a)}
+
+/* телефон */
+.phone{--r:22px;width:300px;height:640px;border-radius:44px;padding:10px;background:#1a1c22;box-shadow:0 30px 80px -20px var(--glow),0 0 0 1px #2a2d36 inset;position:relative}
+.screen{width:100%;height:100%;border-radius:36px;overflow:hidden;position:relative;background:var(--bg);display:flex;flex-direction:column;padding:16px 14px 0}
+.screen::before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent,var(--a2) 8%,transparent 20%,var(--a) 45%,transparent 60%);opacity:.10;animation:spin 30s linear infinite}
+.screen>*{position:relative;z-index:1}
+@keyframes spin{to{transform:rotate(360deg)}}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--mute)}
+.logo{font-weight:700;letter-spacing:.32em;font-size:13px;color:var(--text);font-family:var(--font,inherit)}
+.logo b{color:var(--a)}
+.hello{margin-top:12px;font-size:20px;font-weight:var(--hw,600);font-family:var(--font,inherit);color:var(--text)}
+.sub{font-size:11px;color:var(--mute);margin-top:2px}
+
+/* аватар */
+.stage{height:210px;position:relative;display:grid;place-items:center;margin-top:4px}
+.ring{position:absolute;width:230px;height:62px;border:1px solid var(--a);border-radius:50%;opacity:.5;top:150px;left:50%;transform:translateX(-50%);box-shadow:0 0 18px var(--a)}
+.ring.r2{width:180px;height:46px;top:158px;border-color:var(--a2);box-shadow:0 0 14px var(--a2);animation:pulse 4s ease-in-out infinite}
+.orbit{position:absolute;width:250px;height:250px;border-radius:50%;animation:spin 14s linear infinite}
+.orbit i{position:absolute;width:6px;height:6px;border-radius:50%;background:var(--a2);box-shadow:0 0 10px var(--a2);top:50%;left:0}
+.orbit.o2{width:190px;height:190px;animation-duration:9s;animation-direction:reverse}
+.orbit.o2 i{background:var(--a);box-shadow:0 0 10px var(--a);left:auto;right:0;top:20%}
+.avatar{width:150px;height:200px;animation:breathe 5s ease-in-out infinite;filter:drop-shadow(0 0 12px var(--a))}
+@keyframes breathe{50%{transform:translateY(-4px) scale(1.012)}}
+@keyframes pulse{50%{opacity:.2}}
+.dots{position:absolute;inset:0}
+.dots span{position:absolute;width:2px;height:2px;border-radius:50%;background:var(--a2);opacity:.7;animation:twinkle 3s ease-in-out infinite}
+@keyframes twinkle{50%{opacity:.1}}
+
+/* карточки */
+.card{background:var(--glass);border:1px solid var(--line);border-radius:var(--r);padding:12px 13px;margin-top:9px;backdrop-filter:blur(12px)}
+.lbl{font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:var(--mute)}
+.big{font-size:22px;font-weight:700;margin-top:3px;color:var(--text);font-family:var(--font,inherit)}
+.big small{font-size:12px;color:var(--mute);font-weight:400}
+.bar{height:6px;border-radius:6px;background:var(--line);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--a),var(--a2));box-shadow:0 0 10px var(--a)}
+.row{display:flex;gap:9px}
+.row .card{flex:1}
+.mini{font-size:16px;font-weight:700;margin-top:3px;color:var(--text)}
+.mini.up{color:var(--ok)}
+.task{display:flex;align-items:center;gap:8px;font-size:12px;padding:4px 0;color:var(--text)}
+.task .c{width:14px;height:14px;border-radius:4px;border:1.5px solid var(--a);flex:none}
+.task .c.done{background:var(--a);box-shadow:0 0 8px var(--a)}
+.tabs{margin-top:auto;display:flex;justify-content:space-around;padding:11px 0 16px;border-top:1px solid var(--line);background:var(--bg)}
+.tabs svg{width:20px;height:20px;stroke:var(--mute);fill:none;stroke-width:1.7}
+.tabs svg.on{stroke:var(--a);filter:drop-shadow(0 0 5px var(--a))}
+
+footer{max-width:760px;margin:44px auto 0;text-align:center;color:#8a93a6;font-size:14px;line-height:1.6}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>OMNIA</h1>
+  <p>5 вариантов дизайна главного экрана. Аватар здесь условный силуэт: настоящий будет 3D по твоему фото.<br>Цифры для примера. Выбери номер или скажи, что смешать (например «цвета из 2, форма из 4»).</p>
+</header>
+<div class="grid" id="grid"></div>
+<footer>В настоящей OMNIA аватар вращается пальцем, реагирует на касание, вокруг 3D-кольца и частицы.<br>Все данные хранятся только в твоём браузере.</footer>
+
+<script>
+const themes=[
+ {n:'Неон Фиолет',d:'Исходная идея: электрический фиолетовый и неоновый голубой на почти чёрном. Стекло, мягкое свечение.',
+  v:{'--bg':'#07080D','--a':'#8b5cff','--a2':'#22d3ee','--text':'#eef0ff','--mute':'#7d84a3','--glass':'rgba(20,22,36,.65)','--line':'rgba(139,92,255,.22)','--ok':'#22d3ee','--glow':'rgba(139,92,255,.55)'}},
+ {n:'Золотой Капитал',d:'Чёрный и золото, как в премиальном банке. Подчёркивает деньги и капитал, выглядит серьёзно и дорого.',
+  v:{'--bg':'#0a0907','--a':'#e8b04a','--a2':'#fff1c9','--text':'#fbf4e4','--mute':'#9b8e74','--glass':'rgba(30,25,16,.7)','--line':'rgba(232,176,74,.22)','--ok':'#e8b04a','--glow':'rgba(232,176,74,.45)','--font':'Georgia,"Times New Roman",serif','--hw':'500'}},
+ {n:'Изумрудный Рост',d:'Чёрный, изумрудный и мятный, цвета роста и денег. Свежо и спокойно, графики читаются отлично.',
+  v:{'--bg':'#050b09','--a':'#10d98a','--a2':'#7dffd4','--text':'#e9fff6','--mute':'#6f9486','--glass':'rgba(12,30,24,.7)','--line':'rgba(16,217,138,.2)','--ok':'#10d98a','--glow':'rgba(16,217,138,.45)'}},
+ {n:'Арктика',d:'Тёмно-синий, лёд и серебро. Строгие острые углы, минимум свечения, максимум чистоты, как интерфейс космического корабля.',
+  v:{'--bg':'#060a14','--a':'#9cc9ff','--a2':'#e6f1ff','--text':'#f2f6ff','--mute':'#7286a6','--glass':'rgba(18,28,48,.7)','--line':'rgba(156,201,255,.18)','--ok':'#9cc9ff','--glow':'rgba(120,170,255,.35)','--r':'6px','--hw':'300'}},
+ {n:'Красный Импульс',d:'Графит, красный и оранжевый. Агрессивный и энергичный, ощущение скорости и напора, как спорткар.',
+  v:{'--bg':'#0b0809','--a':'#ff3b4e','--a2':'#ff9a3c','--text':'#fff0ee','--mute':'#9a7f80','--glass':'rgba(34,18,20,.7)','--line':'rgba(255,59,78,.22)','--ok':'#ff9a3c','--glow':'rgba(255,59,78,.45)','--hw':'800'}}
+];
+
+function avatarSVG(id){
+  // голографический бюст: силуэт + горизонтальные контурные линии
+  const lines=Array.from({length:26},(_,i)=>`<line x1="0" x2="150" y1="${8+i*7.4}" y2="${8+i*7.4}"/>`).join('');
+  return `<svg class="avatar" viewBox="0 0 150 200">
+  <defs>
+    <linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--a2)"/><stop offset="1" style="stop-color:var(--a)"/></linearGradient>
+    <clipPath id="c${id}"><path id="p${id}" d="M75 18c-6 0-12 1-17 3-7-2-11 2-12 6-4 1-7 6-5 11l2 6c-2 6-2 13-1 20-3 0-5 3-4 7 1 5 3 8 6 9 2 9 7 17 14 22v12c-14 3-30 8-38 14-8 6-12 18-14 52h140c-2-34-6-46-14-52-8-6-24-11-38-14v-12c7-5 12-13 14-22 3-1 5-4 6-9 1-4-1-7-4-7 1-7 1-14-1-20 3-3 5-6 5-10 4-1 5-5 3-8-3-5-11-7-18-6-5-3-11-3-15-3z"/></clipPath>
+  </defs>
+  <g clip-path="url(#c${id})" stroke="url(#g${id})" stroke-width="1.1" opacity=".9">${lines}</g>
+  <use href="#p${id}" fill="none" stroke="url(#g${id})" stroke-width="1.6"/>
+  <path d="M62 66q6-3 11 0M79 66q6-3 11 0M75 70v12M69 89q6 3 12 0" fill="none" stroke="url(#g${id})" stroke-width="1.3" stroke-linecap="round"/>
+</svg>`;
+}
+const ic={
+ home:'<path d="M3 11l9-7 9 7v9H3z"/>',
+ money:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="3"/>',
+ team:'<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M15 15c3 0 6 1 6 5"/>',
+ target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
+ menu:'<path d="M4 7h16M4 12h16M4 17h16"/>'
+};
+const ico=(k,on)=>`<svg viewBox="0 0 24 24" class="${on?'on':''}">${ic[k]}</svg>`;
+function dots(){let s='';for(let i=0;i<22;i++)s+=`<span style="left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${(Math.random()*3).toFixed(2)}s"></span>`;return s}
+
+document.getElementById('grid').innerHTML=themes.map((t,i)=>{
+  const st=Object.entries(t.v).map(([k,v])=>`${k}:${v}`).join(';');
+  return `<div class="item" style="${st}">
+  <h2><span class="num">${i+1}</span>${t.n}</h2>
+  <div class="phone"><div class="screen">
+    <div class="top"><span class="logo">OMN<b>I</b>A</span><span>пт, 4 декабря</span></div>
+    <div class="hello">Добрый вечер</div>
+    <div class="sub">3 задачи на сегодня · серия 5 дней</div>
+    <div class="stage"><div class="dots">${dots()}</div><div class="ring"></div><div class="ring r2"></div>
+      <div class="orbit"><i></i></div><div class="orbit o2"><i></i></div>${avatarSVG(i)}</div>
+    <div class="card"><div class="lbl">Капитал · цель года 100 000 ₽</div>
+      <div class="big">15 000 ₽ <small>15%</small></div><div class="bar"><i style="width:15%"></i></div></div>
+    <div class="row">
+      <div class="card"><div class="lbl">Доход, дек</div><div class="mini up">12 500 ₽</div><div class="bar"><i style="width:25%"></i></div></div>
+      <div class="card"><div class="lbl">Гулянки · лимит 3к</div><div class="mini">1 200 ₽</div><div class="bar"><i style="width:40%"></i></div></div>
+    </div>
+    <div class="card" style="padding:9px 13px">
+      <div class="task"><span class="c done"></span>Сделать сайт-портфолио</div>
+      <div class="task"><span class="c"></span>Найти 3 клиентов на сайт</div>
+      <div class="task"><span class="c"></span>Мойка: план для команды</div>
+    </div>
+    <div class="tabs">${ico('home',1)}${ico('money')}${ico('team')}${ico('target')}${ico('menu')}</div>
+  </div></div>
+  <div class="desc">${t.d}</div></div>`;
+}).join('');
+</script>
+</body>
+</html>
