@@ -1,0 +1,11 @@
+.env
+backups/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/*.db
+backend/published/
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/next-env.d.ts
