@@ -122,9 +122,9 @@ FOOT = """
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="js/data.js"></script>
 <script src="js/shop.js"></script>
-</body>
+%(extra)s</body>
 </html>
-""" % dict(tg=TG, price=CFG["price_start"], i_chat=ic("chat"), i_x=ic("x"), i_send=ic("send"))
+""" % dict(tg=TG, price=CFG["price_start"], i_chat=ic("chat"), i_x=ic("x"), i_send=ic("send"), extra="%(extra)s")
 
 def crumbs(*items):
     out = '<nav class="crumbs" aria-label="Навигация"><a href="index.html">Главная</a>'
@@ -136,18 +136,25 @@ PAGES = {}
 
 PAGES["index.html"] = ("Главная", "Интернет-магазин наручных часов «Секунда»: каталог, новинки, доставка по России.", """
 <main>
-<section class="hero" id="hero" aria-label="Главная витрина">
-  <div class="hero-media" id="heroMedia"></div>
-  <div class="wrap hero-in">
-    <div class="hero-txt" id="heroTxt"></div>
-    <div class="hero-ctl">
-      <span class="hero-num"><b id="heroN">01</b> / <span id="heroT">03</span></span>
-      <span class="hero-bar"><i id="heroBar"></i></span>
-      <button class="icb ring" data-hero="-1" aria-label="Предыдущая модель">%(chl)s</button>
-      <button class="icb ring" data-hero="1" aria-label="Следующая модель">%(chr)s</button>
-    </div>
+<section class="show" id="show" aria-label="Коллекция: листайте, часы сменяют друг друга"><div class="stick">
+  <div class="sh-words" aria-hidden="true"></div>
+  <div class="sh-floor" aria-hidden="true"></div>
+  <div class="sh-photos" aria-hidden="true"></div>
+  <canvas class="sh-3d" aria-label="Часы крупным планом"></canvas>
+  <div class="sh-intro" data-step="0">
+    <span class="kick">Премиальные часы</span>
+    <h1>Точность<br><b>в каждой детали</b></h1>
+    <p>Листайте — часы сами покажут каждую модель коллекции.</p>
+    <div class="acts"><a class="btn" href="katalog.html">Каталог %(arr)s</a></div>
+    <div class="hint"><i></i>листайте</div>
   </div>
-</section>
+  <div class="sh-panels"></div>
+  <div class="sh-final">
+    <h2>Выберите <b>свои</b></h2>
+    <div class="acts"><a class="btn" href="katalog.html">Весь каталог %(arr)s</a><a class="btn ghost" href="sravnenie.html">Сравнить модели</a></div>
+  </div>
+  <div class="sh-bot"><span class="sh-count"></span><nav class="sh-rail" aria-label="Модели"></nav></div>
+</div></section>
 
 <section class="perks wrap rv">
   <div>%(shield)s<b>Гарантия магазина</b><span>срок — в карточке каждой модели</span></div>
@@ -327,6 +334,8 @@ CRUMB = {
 for fn, (title, desc, body) in PAGES.items():
     d = {k: ic(k) for k in ICONS}
     d["crumbs"] = CRUMB.get(fn, "")
-    html = head(title, desc, fn) + (body % d) + FOOT
+    extra = ('<script type="importmap">{"imports":{"three":"../../vendor/three/three.module.js","three/addons/":"../../vendor/three/addons/"}}</script>\n'
+             '<script type="module" src="js/show.js"></script>\n') if fn == "index.html" else ""
+    html = head(title, desc, fn) + (body % d) + FOOT.replace("%(extra)s", extra)
     open(os.path.join(OUT, fn), "w", encoding="utf-8").write(html)
     print("ok", fn)

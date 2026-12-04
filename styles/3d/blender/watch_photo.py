@@ -22,6 +22,7 @@ ap.add_argument("--samples", type=int, default=160)
 ap.add_argument("--pct", type=int, default=100, help="процент разрешения (для пробных)")
 ap.add_argument("--out", default=os.path.join(HERE, "..", "..", "magazin", "sekunda", "img"))
 ap.add_argument("--save-blend", action="store_true")
+ap.add_argument("--glb", default="", help="только выгрузить модель со всеми вариантами деталей в GLB и выйти")
 A = ap.parse_args(argv)
 OUT = os.path.abspath(A.out)
 os.makedirs(OUT, exist_ok=True)
@@ -382,6 +383,19 @@ def shot(view):
         aim((cc.x, cc.y, cc.z), 14, -10, 0.034, 1.0, (0, 0), 5.6, 100)
         return 2400, 1500
     raise SystemExit("неизвестный вид " + view)
+
+if A.glb:
+    # модель для сайта: оба безеля и оба браслета (сайт плавно переключает их прозрачностью), без студии
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in [ROOT] + list(ROOT.children_recursive):
+        o.hide_render = False
+        o.hide_set(False)
+        o.select_set(True)
+    ROOT.rotation_euler = (0, 0, 0); ROOT.location = (0, 0, 0)
+    bpy.ops.export_scene.gltf(filepath=os.path.abspath(A.glb), export_format="GLB", use_selection=True,
+                              export_apply=True, export_cameras=False, export_lights=False)
+    print("glb", A.glb)
+    raise SystemExit(0)
 
 ids = [x for x in A.only.split(",") if x] or list(PRODUCTS)
 views = [x for x in A.views.split(",") if x]

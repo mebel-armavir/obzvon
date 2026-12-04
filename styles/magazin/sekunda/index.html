@@ -33,18 +33,25 @@
 <nav class="tabbar" aria-label="Нижнее меню"><a href="index.html" aria-current="page"><span class="tb-i"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span><span>Главная</span></a><a href="katalog.html"><span class="tb-i"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg></span><span>Каталог</span></a><a href="izbrannoe.html"><span class="tb-i"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><i class="cnt" data-count="fav"></i></span><span>Избранное</span></a><a href="korzina.html"><span class="tb-i"><svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg><i class="cnt" data-count="cart"></i></span><span>Корзина</span></a><a href="kabinet.html"><span class="tb-i"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg></span><span>Кабинет</span></a></nav>
 
 <main>
-<section class="hero" id="hero" aria-label="Главная витрина">
-  <div class="hero-media" id="heroMedia"></div>
-  <div class="wrap hero-in">
-    <div class="hero-txt" id="heroTxt"></div>
-    <div class="hero-ctl">
-      <span class="hero-num"><b id="heroN">01</b> / <span id="heroT">03</span></span>
-      <span class="hero-bar"><i id="heroBar"></i></span>
-      <button class="icb ring" data-hero="-1" aria-label="Предыдущая модель"><svg class="ic" aria-hidden="true"><use href="#i-chl"/></svg></button>
-      <button class="icb ring" data-hero="1" aria-label="Следующая модель"><svg class="ic" aria-hidden="true"><use href="#i-chr"/></svg></button>
-    </div>
+<section class="show" id="show" aria-label="Коллекция: листайте, часы сменяют друг друга"><div class="stick">
+  <div class="sh-words" aria-hidden="true"></div>
+  <div class="sh-floor" aria-hidden="true"></div>
+  <div class="sh-photos" aria-hidden="true"></div>
+  <canvas class="sh-3d" aria-label="Часы крупным планом"></canvas>
+  <div class="sh-intro" data-step="0">
+    <span class="kick">Премиальные часы</span>
+    <h1>Точность<br><b>в каждой детали</b></h1>
+    <p>Листайте — часы сами покажут каждую модель коллекции.</p>
+    <div class="acts"><a class="btn" href="katalog.html">Каталог <svg class="ic" aria-hidden="true"><use href="#i-arr"/></svg></a></div>
+    <div class="hint"><i></i>листайте</div>
   </div>
-</section>
+  <div class="sh-panels"></div>
+  <div class="sh-final">
+    <h2>Выберите <b>свои</b></h2>
+    <div class="acts"><a class="btn" href="katalog.html">Весь каталог <svg class="ic" aria-hidden="true"><use href="#i-arr"/></svg></a><a class="btn ghost" href="sravnenie.html">Сравнить модели</a></div>
+  </div>
+  <div class="sh-bot"><span class="sh-count"></span><nav class="sh-rail" aria-label="Модели"></nav></div>
+</div></section>
 
 <section class="perks wrap rv">
   <div><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><b>Гарантия магазина</b><span>срок — в карточке каждой модели</span></div>
@@ -126,5 +133,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="js/data.js"></script>
 <script src="js/shop.js"></script>
+<script type="importmap">{"imports":{"three":"../../vendor/three/three.module.js","three/addons/":"../../vendor/three/addons/"}}</script>
+<script type="module" src="js/show.js"></script>
 </body>
 </html>
