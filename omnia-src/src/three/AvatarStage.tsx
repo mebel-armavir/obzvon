@@ -61,7 +61,7 @@ function CameraRig({ view, controls }: { view: View; controls: React.RefObject<O
 }
 
 export default function AvatarStage({ compact, className, togglePos = 'right-4 top-4' }: Props) {
-  const { avatar, app, face, faceUrl, glbUrl } = useAvatar()
+  const { avatar, app, glbUrl } = useAvatar()
   const box = useRef<HTMLDivElement>(null)
   const visible = useVisible(box)
   const quality = app.quality === 'auto' ? autoQuality() : app.quality
@@ -96,8 +96,6 @@ export default function AvatarStage({ compact, className, togglePos = 'right-4 t
         <Suspense fallback={null}>
           <AvatarModel
             settings={avatar}
-            face={face}
-            faceUrl={faceUrl}
             glbUrl={glbUrl}
             particleCount={Math.round(q.particles * avatar.particles)}
             hairCount={q.hair}

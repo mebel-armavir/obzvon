@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AppSettings, AvatarSettings, FaceCapture } from '../types/avatar'
+import type { AppSettings, AvatarSettings } from '../types/avatar'
 import { blobDel, blobGet, blobSet, kvDel, kvGet, kvSet } from '../database/db'
 
 export const defaultAvatar: AvatarSettings = {
@@ -11,10 +11,6 @@ export const defaultAvatar: AvatarSettings = {
   autoRotate: false,
   rotateSpeed: 0.6,
   mouseFollow: true,
-  showFace: true,
-  faceDepth: 1,
-  faceScale: 1,
-  faceOffsetY: 0,
   hair: { show: true, length: 0.95, lift: 0.7, density: 1.1, messy: 0.5 },
   source: 'base',
 }
@@ -26,9 +22,6 @@ interface State {
   ready: boolean
   avatar: AvatarSettings
   app: AppSettings
-  face: FaceCapture | null
-  faceUrl: string | null
-  photoUrl: string | null
   glbUrl: string | null
   glbName: string | null
   load(): Promise<void>
@@ -36,8 +29,6 @@ interface State {
   setHair(p: Partial<AvatarSettings['hair']>): void
   setApp(p: Partial<AppSettings>): void
   resetAvatar(): void
-  saveFace(face: FaceCapture, photo: Blob): Promise<void>
-  removeFace(): Promise<void>
   saveGlb(file: File): Promise<void>
   removeGlb(): Promise<void>
 }
@@ -57,17 +48,12 @@ export const useAvatar = create<State>((set, get) => {
     ready: false,
     avatar: defaultAvatar,
     app: defaultApp,
-    face: null,
-    faceUrl: null,
-    photoUrl: null,
     glbUrl: null,
     glbName: null,
     async load() {
-      const [avatar, app, faceSaved, photo, glb, glbName] = await Promise.all([
+      const [avatar, app, glb, glbName] = await Promise.all([
         kvGet<AvatarSettings>('avatar'),
         kvGet<AppSettings>('app'),
-        kvGet<FaceCapture>('face2'),
-        blobGet('photo'),
         blobGet('glb'),
         kvGet<string>('glbName'),
       ])
@@ -75,9 +61,6 @@ export const useAvatar = create<State>((set, get) => {
         ready: true,
         avatar: { ...defaultAvatar, ...avatar, hair: { ...defaultAvatar.hair, ...avatar?.hair } },
         app: { ...defaultApp, ...app },
-        face: faceSaved?.version === 2 ? faceSaved : null,
-        faceUrl: faceSaved?.version === 2 ? url(faceSaved.image) : null,
-        photoUrl: url(photo),
         glbUrl: url(glb),
         glbName: glbName ?? null,
       })
@@ -97,21 +80,6 @@ export const useAvatar = create<State>((set, get) => {
     resetAvatar() {
       set({ avatar: { ...defaultAvatar, source: get().avatar.source } })
       persist()
-    },
-    async saveFace(face, photo) {
-      await Promise.all([kvSet('face2', face), blobSet('photo', photo), kvDel('face'), blobDel('faceImage')])
-      const s = get()
-      s.faceUrl && URL.revokeObjectURL(s.faceUrl)
-      s.photoUrl && URL.revokeObjectURL(s.photoUrl)
-      set({ face, faceUrl: url(face.image), photoUrl: url(photo), avatar: { ...s.avatar, showFace: true, faceDepth: 1, faceScale: 1, faceOffsetY: 0 } })
-      persist()
-    },
-    async removeFace() {
-      await Promise.all([kvDel('face2'), kvDel('face'), blobDel('faceImage'), blobDel('photo')])
-      const s = get()
-      s.faceUrl && URL.revokeObjectURL(s.faceUrl)
-      s.photoUrl && URL.revokeObjectURL(s.photoUrl)
-      set({ face: null, faceUrl: null, photoUrl: null })
     },
     async saveGlb(file) {
       await Promise.all([blobSet('glb', file), kvSet('glbName', file.name)])

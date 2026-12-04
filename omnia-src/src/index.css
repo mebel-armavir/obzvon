@@ -44,6 +44,10 @@ body {
   .btn-primary:hover { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2) inset, 0 10px 36px -6px rgba(139, 92, 255, 1); transform: translateY(-1px); }
   .btn-ghost { @apply btn border border-white/10 bg-white/[0.03] text-silver hover:border-violet/50 hover:bg-violet/10 hover:text-white; }
   .btn-danger { @apply btn border border-rose-400/20 bg-rose-500/5 text-rose-300 hover:bg-rose-500/15; }
+  .glass-hover { transition: border-color .3s, box-shadow .3s, transform .3s; }
+  .glass-hover:hover { border-color: rgba(139, 92, 255, 0.28); box-shadow: 0 1px 0 rgba(255,255,255,.05) inset, 0 24px 60px -24px rgba(139, 92, 255, 0.45); }
+  .page { @apply mx-auto w-full max-w-[1400px] px-4 py-6 md:px-8 md:py-8; }
+  .row-item { @apply flex items-center gap-3 rounded-xl border border-white/[0.05] bg-white/[0.02] px-3 py-2.5 transition hover:border-violet/30 hover:bg-violet/[0.06]; }
   .label { @apply text-[11px] uppercase tracking-[0.16em] text-mute; }
 }
 

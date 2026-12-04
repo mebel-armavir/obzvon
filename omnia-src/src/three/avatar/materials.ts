@@ -127,60 +127,6 @@ export function hologramMaterial(u: AvatarUniforms, opts: { head?: boolean } = {
   }))
 }
 
-/**
- * Лицо с фотографии, превращённое в свет: яркость кадра задаёт плотность свечения,
- * контуры черт (оператор Собеля) — яркие неоновые линии.
- */
-export function faceMaterial(u: AvatarUniforms, map: THREE.Texture) {
-  return lightBlend(new THREE.ShaderMaterial({
-    uniforms: { ...u, uMap: { value: map }, uTexel: { value: new THREE.Vector2(1 / 768, 1 / 768) } },
-    transparent: true,
-    depthWrite: false,
-    vertexShader: /* glsl */ `
-      attribute float aFade; attribute float aHair;
-      varying vec2 vUv; varying float vFade; varying float vHair;
-      varying vec3 vWorld; varying vec3 vNormalW; varying vec3 vObj;
-      void main(){
-        vUv = uv; vFade = aFade; vHair = aHair; vObj = position;
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorld = wp.xyz;
-        vNormalW = normalize(mat3(modelMatrix) * normal);
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      ${common}
-      uniform sampler2D uMap; uniform vec2 uTexel;
-      varying vec2 vUv; varying float vFade; varying float vHair;
-      float lum(vec2 uv){ vec3 c = texture2D(uMap, uv).rgb; return dot(c, vec3(0.299, 0.587, 0.114)); }
-      void main(){
-        float edge;
-        if (appearEdge(vWorld.y, edge) < 0.5) discard;
-        float l = lum(vUv);
-        float tl = lum(vUv + uTexel * vec2(-1., 1.)), t = lum(vUv + uTexel * vec2(0., 1.)), tr = lum(vUv + uTexel * vec2(1., 1.));
-        float ml = lum(vUv + uTexel * vec2(-1., 0.)), mr = lum(vUv + uTexel * vec2(1., 0.));
-        float bl = lum(vUv + uTexel * vec2(-1., -1.)), b = lum(vUv + uTexel * vec2(0., -1.)), br = lum(vUv + uTexel * vec2(1., -1.));
-        float gx = -tl - 2.0 * ml - bl + tr + 2.0 * mr + br;
-        float gy = -tl - 2.0 * t - tr + bl + 2.0 * b + br;
-        float sob = clamp(length(vec2(gx, gy)) * 2.2, 0.0, 1.0);
-
-        vec3 V = normalize(cameraPosition - vWorld);
-        float fres = pow(1.0 - abs(dot(normalize(vNormalW), V)), 2.0);
-        float scan = 0.85 + 0.15 * sin(vWorld.y * 900.0 + uTime * 2.0);
-        // тени лица — фиолетовые, светлые зоны — голубые
-        vec3 base = mix(uColorB, uColorA, smoothstep(0.15, 0.85, l));
-        // кожа: тональный рисунок фото сохраняет черты; волосы: пряди светятся по контурам
-        float tone = mix(0.16 + pow(l, 1.25) * 1.05, 0.12 + sob * 1.4, vHair);
-        vec3 c = base * tone * scan
-               + mix(uColorA, vec3(1.0), 0.55) * sob * mix(0.55, 0.35, vHair)
-               + uColorA * fres * 0.55;
-        c += mix(uColorA, vec3(1.0), 0.5) * edge * 2.0;
-        gl_FragColor = vec4(c * uIntensity * vFade, 1.0);
-      }
-    `,
-  }))
-}
-
 /** Частицы на поверхности тела: медленно отрываются и уплывают вверх */
 export function particleMaterial(u: AvatarUniforms, size: number) {
   return lightBlend(new THREE.ShaderMaterial({
