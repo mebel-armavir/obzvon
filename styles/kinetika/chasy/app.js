@@ -124,7 +124,12 @@
   function icon(name) {
     return '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[name] || IC.watch) + '</svg>';
   }
-  $$("[data-watch]").forEach(function (el) { el.innerHTML = watchSVG(el.dataset.watch); });
+  // вместо рисованных часов — фотореалистичные рендеры из магазина «Секунда» (styles/magazin/sekunda/img)
+  var PHOTO = { night: "grafit", green: "izumrud", blue: "okean", silver: "serebro" };
+  $$("[data-watch]").forEach(function (el) {
+    el.classList.add("photo");
+    el.innerHTML = '<img src="../../magazin/sekunda/img/' + (PHOTO[el.dataset.watch] || "grafit") + '_p34.webp" alt="Часы со стальным браслетом, студийное фото" decoding="async">';
+  });
   $$("[data-movement]").forEach(function (el) { el.innerHTML = movementSVG(); });
   $$("[data-ic]").forEach(function (el) { el.innerHTML = icon(el.dataset.ic); });
 

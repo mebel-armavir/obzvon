@@ -437,3 +437,8 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
   .bw-wrap,.s-lines,.s-prog{display:none}
 }
 .s-lines g:not(.on) .ring{display:none}
+
+/* фото-часы вместо рисованных: края фото растворяются в фоне страницы */
+.watch.photo img{height:100%;width:auto;max-width:none;display:block;margin:0 auto;-webkit-mask:radial-gradient(closest-side,#000 62%,transparent 100%);mask:radial-gradient(closest-side,#000 62%,transparent 100%)}
+.story .s-fallback.photo{filter:none}
+.final .watch.photo{filter:none}
