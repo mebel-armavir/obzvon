@@ -41,3 +41,20 @@ def test_change_password(auth):
 def test_security_headers(client):
     r = client.get("/api/health")
     assert r.headers["x-content-type-options"] == "nosniff"
+
+
+def test_pbkdf2_fallback_matches_openssl_and_verifies(monkeypatch):
+    import hashlib
+
+    from app import security
+    assert security._pbkdf2_sha256(b"pw", b"salt", 1000) == hashlib.pbkdf2_hmac("sha256", b"pw", b"salt", 1000, 32)
+    real = hashlib.pbkdf2_hmac
+    monkeypatch.delattr(hashlib, "scrypt")
+    monkeypatch.delattr(hashlib, "pbkdf2_hmac")
+    assert security._pbkdf2_sha256(b"pw", b"salt", 1000) == real("sha256", b"pw", b"salt", 1000, 32)  # чистый Python
+    monkeypatch.setattr(security, "PBKDF2_ITERS", 2000)
+    h = security.hash_password("Parol-12345")
+    assert h.startswith("pbkdf2_sha256$2000$")
+    assert security.verify_password("Parol-12345", h) and not security.verify_password("Parol-12346", h)
+    monkeypatch.undo()
+    assert security.verify_password("Parol-12345", h)  # хеш с iPad проверяется и на компьютере

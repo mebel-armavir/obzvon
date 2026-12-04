@@ -164,6 +164,130 @@ class AnthropicProvider:
         )
 
 
+# ─────────────── Anthropic напрямую по HTTP (версия для iPad / браузера) ───────────────
+
+API_URL = "https://api.anthropic.com/v1/messages"
+API_VERSION = "2023-06-01"
+
+
+class RawAnthropicProvider:
+    """Тот же Claude, но без SDK: обычный JSON-запрос к Messages API.
+
+    Нужен в браузере (Pyodide), где SDK недоступен. Ответные блоки сохраняются как JSON-словари
+    и в таком виде отправляются обратно при продолжении диалога (так их принимает API).
+    """
+    name = "anthropic"
+
+    def __init__(self, api_key: str, client: httpx.Client | None = None, browser: bool = True, retries: int = 3):
+        self.api_key = api_key
+        self.client = client or httpx.Client(timeout=300.0)
+        self.browser = browser
+        self.retries = retries
+
+    def complete(self, *, model, system, messages, tools, max_tokens, effort, json_schema=None, allow_web=False):
+        all_tools = list(tools or [])
+        if allow_web:
+            all_tools = web_tools_for(model) + all_tools
+        body: dict[str, Any] = {
+            "model": model,
+            "max_tokens": max_tokens,
+            "system": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+            "messages": messages,
+            "output_config": {"effort": effort},
+        }
+        if json_schema:
+            body["output_config"]["format"] = {"type": "json_schema", "schema": json_schema}
+        if all_tools:
+            body["tools"] = all_tools
+        headers = {"x-api-key": self.api_key, "anthropic-version": API_VERSION, "content-type": "application/json"}
+        if self.browser:
+            headers["anthropic-dangerous-direct-browser-access"] = "true"  # запрос идёт прямо из браузера владельца
+        if model in FALLBACK_MODELS:
+            headers["anthropic-beta"] = "server-side-fallback-2026-07-01"
+            body["fallbacks"] = "default"
+
+        import time
+        last: LLMError | None = None
+        for attempt in range(self.retries + 1):
+            try:
+                r = self.client.post(API_URL, headers=headers, content=json.dumps(body))
+            except httpx.HTTPError as e:
+                last = LLMError("Нет связи с Anthropic API. Проверьте интернет.", retryable=True)
+                last.__cause__ = e
+            else:
+                if r.status_code == 200:
+                    return self._parse_json(r.json())
+                last = self._error(r, model)
+                if not last.retryable:
+                    raise last
+            if attempt < self.retries:
+                time.sleep(min(2 ** attempt, 8))
+        raise last  # type: ignore[misc]
+
+    @staticmethod
+    def _error(r: httpx.Response, model: str) -> LLMError:
+        try:
+            msg = (r.json().get("error") or {}).get("message", "")
+        except ValueError:
+            msg = ""
+        code = r.status_code
+        if code == 401:
+            return LLMError("Ключ Anthropic API недействителен. Проверьте ключ в настройках.")
+        if code == 403:
+            return LLMError(f"Нет доступа к модели {model}: {msg}")
+        if code == 404:
+            return LLMError(f"Модель {model} не найдена. Проверьте настройки моделей.")
+        if code in (400, 413, 422):
+            return LLMError(f"Некорректный запрос к ИИ: {msg}")
+        if code == 429:
+            return LLMError("Превышен лимит запросов Anthropic (после повторов). Попробуйте позже.", retryable=True)
+        return LLMError(f"Ошибка сервера Anthropic ({code}).", retryable=code >= 500)
+
+    @staticmethod
+    def _parse_json(d: dict) -> LLMResult:
+        texts, tool_uses, sources = [], [], []
+        last_query = None
+        blocks = d.get("content") or []
+        for b in blocks:
+            t = b.get("type", "")
+            if t == "text":
+                texts.append(b.get("text", ""))
+            elif t == "tool_use":
+                tool_uses.append(ToolUse(id=b["id"], name=b["name"], input=dict(b.get("input") or {})))
+            elif t == "server_tool_use":
+                inp = b.get("input") or {}
+                last_query = inp.get("query") or inp.get("url")
+            elif t == "web_search_tool_result":
+                content = b.get("content")
+                if isinstance(content, list):
+                    for r in content:
+                        sources.append({"title": r.get("title") or "", "url": r.get("url"),
+                                        "page_age": r.get("page_age"), "query": last_query})
+            elif t == "web_fetch_tool_result":
+                c = b.get("content") or {}
+                url = c.get("url") if isinstance(c, dict) else None
+                if url:
+                    doc = c.get("content") or {}
+                    sources.append({"title": (doc.get("title") if isinstance(doc, dict) else None) or url, "url": url,
+                                    "page_age": None, "query": last_query})
+        u = d.get("usage") or {}
+        stu = u.get("server_tool_use") or {}
+        return LLMResult(
+            text="\n".join(texts).strip(),
+            stop_reason=d.get("stop_reason") or "",
+            model=d.get("model", ""),
+            content=blocks,
+            tool_uses=tool_uses,
+            sources=sources,
+            input_tokens=u.get("input_tokens") or 0,
+            output_tokens=u.get("output_tokens") or 0,
+            cache_read_tokens=u.get("cache_read_input_tokens") or 0,
+            cache_write_tokens=u.get("cache_creation_input_tokens") or 0,
+            web_searches=stu.get("web_search_requests") or 0,
+            refusal=d.get("stop_reason") == "refusal",
+        )
+
+
 # ───────────────────────────── Ollama (локально) ─────────────────────────────
 
 class OllamaProvider:

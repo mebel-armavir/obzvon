@@ -19,7 +19,7 @@ from ..models import ApiUsage, Mission
 from ..services import budget
 from ..services import settings as st
 from .pricing import cost_usd
-from .providers import AnthropicProvider, LLMError, LLMResult, OllamaProvider, Provider, ProviderNotConfigured
+from .providers import AnthropicProvider, LLMError, RawAnthropicProvider, LLMResult, OllamaProvider, Provider, ProviderNotConfigured
 
 log = logging.getLogger("nexus.ai")
 
@@ -45,7 +45,9 @@ def get_provider(db: Session) -> Provider:
         return OllamaProvider(cfg.ollama_url, st.get(db, "ollama_model"))
     if not cfg.anthropic_api_key:
         raise ProviderNotConfigured(
-            "ИИ не подключён: задайте ANTHROPIC_API_KEY в файле .env и перезапустите NEXUS AI.")
+            "ИИ не подключён: добавьте ключ Claude (на iPad — «Настройки → Ключи», на компьютере — ANTHROPIC_API_KEY в .env).")
+    if cfg.device_mode:  # браузер / iPad: без SDK, прямой запрос к API
+        return RawAnthropicProvider(cfg.anthropic_api_key)
     return AnthropicProvider(cfg.anthropic_api_key)
 
 

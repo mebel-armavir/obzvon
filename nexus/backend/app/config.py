@@ -45,6 +45,11 @@ class Settings(BaseSettings):
     backup_keep_days: int = 14
     embedded_worker: bool = False
 
+    # Режим устройства (iPad / браузер): NEXUS работает целиком внутри браузера (Pyodide).
+    # Владелец создаётся и ключи вводятся в интерфейсе; ключи хранятся в этом файле на устройстве.
+    device_mode: bool = False
+    device_secrets_file: str = "./device-secrets.json"
+
 
 @lru_cache
 def get_settings() -> Settings:

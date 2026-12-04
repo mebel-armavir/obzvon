@@ -9,6 +9,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { api, fmtDate, fmtUsd, setCsrf } from "@/lib/api";
+import { DEVICE } from "@/lib/device";
+import { DeviceGate } from "./DeviceGate";
 import { Button, ErrorBox, Input, cx } from "./ui";
 
 const CoreScene = dynamic(() => import("./three/CoreScene"), { ssr: false });
@@ -62,13 +64,23 @@ type Me = { email: string; csrf_token: string };
 function Login({ onDone }: { onDone: (m: Me) => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [password2, setPassword2] = useState("");
+  const [setup, setSetup] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (DEVICE) api("/device/status").then((s) => setSetup(!!s.setup_needed)).catch(() => {});
+  }, []);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
+      if (setup) {
+        if (password !== password2) throw new Error("Пароли не совпадают");
+        onDone(await api<Me>("/device/setup", { body: { email, password } }));
+        return;
+      }
       onDone(await api<Me>("/auth/login", { body: { email, password } }));
     } catch (err: any) {
       setError(err.message);
@@ -91,11 +103,16 @@ function Login({ onDone }: { onDone: (m: Me) => void }) {
             <div className="label-hud">Personal Command Center</div>
           </div>
         </div>
-        <p className="text-sm text-mute">Закрытая система управления бизнесом. Вход только для владельца.</p>
+        {setup ? (
+          <p className="text-sm text-mute">Первый запуск на этом устройстве. Придумайте логин и пароль — они хранятся только здесь. Пароль: не короче 10 символов, буквы и цифры.</p>
+        ) : (
+          <p className="text-sm text-mute">Закрытая система управления бизнесом. Вход только для владельца.</p>
+        )}
         <Input type="email" autoComplete="username" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <Input type="password" autoComplete="current-password" placeholder="Пароль" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <Input type="password" autoComplete={setup ? "new-password" : "current-password"} placeholder="Пароль" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        {setup && <Input type="password" autoComplete="new-password" placeholder="Повторите пароль" value={password2} onChange={(e) => setPassword2(e.target.value)} required />}
         <ErrorBox error={error} />
-        <Button type="submit" variant="primary" size="lg" busy={busy} className="w-full">Войти в систему</Button>
+        <Button type="submit" variant="primary" size="lg" busy={busy} className="w-full">{setup ? "Создать вход и начать" : "Войти в систему"}</Button>
       </motion.form>
     </div>
   );
@@ -221,6 +238,29 @@ function Notifications({ count, onRead }: { count: number; onRead: () => void })
 /* ─────────────── Каркас приложения ─────────────── */
 
 export default function Shell({ children }: { children: ReactNode }) {
+  return <DeviceGate logo={<Logo size={56} />}><ShellInner>{children}</ShellInner></DeviceGate>;
+}
+
+/** Версия для iPad: показать, что движок занят фоновой задачей (запросы подождут её окончания). */
+function useEngineBusy() {
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!DEVICE) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const on = (e: Event) => {
+      const d = (e as CustomEvent).detail;
+      clearTimeout(t);
+      if (d.on) t = setTimeout(() => setBusy(true), 1500);
+      else setBusy(false);
+    };
+    window.addEventListener("nexus:busy", on);
+    return () => { window.removeEventListener("nexus:busy", on); clearTimeout(t); };
+  }, []);
+  return busy;
+}
+
+function ShellInner({ children }: { children: ReactNode }) {
+  const engineBusy = useEngineBusy();
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [status, setStatus] = useState<any>(null);
   const [drawer, setDrawer] = useState(false);
@@ -309,7 +349,7 @@ export default function Shell({ children }: { children: ReactNode }) {
 
   const statusBlock = (mini: boolean) => (
     <div className={cx("space-y-2 border-t border-white/[0.06] pt-4", mini && "flex flex-col items-center")}>
-      <div className={cx("flex items-center gap-2 rounded-xl bg-white/[0.03] p-2 ring-1 ring-white/[0.06]", mini && "justify-center")} title={aiReady ? "ИИ подключён" : "ИИ не подключён: задайте ключ в .env"}>
+      <div className={cx("flex items-center gap-2 rounded-xl bg-white/[0.03] p-2 ring-1 ring-white/[0.06]", mini && "justify-center")} title={aiReady ? "ИИ подключён" : DEVICE ? "ИИ не подключён: добавьте ключ в Настройки → Ключи" : "ИИ не подключён: задайте ключ в .env"}>
         <span className="pulse-dot h-2 w-2 shrink-0 rounded-full" style={{ background: aiReady ? "#2ee6a6" : "#ffb547", color: aiReady ? "#2ee6a6" : "#ffb547" }} />
         {!mini && <div className="min-w-0 text-xs"><div className="text-slate-200">{aiReady ? "ИИ подключён" : "ИИ не подключён"}</div><div className="mono truncate text-[10px] text-dim">{status?.ai?.core_model || "—"}</div></div>}
       </div>
@@ -395,6 +435,11 @@ export default function Shell({ children }: { children: ReactNode }) {
                   <b className="mono font-medium text-white">{fmtUsd(budget.today_usd)}</b><span className="text-dim">/ {fmtUsd(budget.daily_limit_usd)}</span>
                   <span className="relative h-1 w-10 overflow-hidden rounded-full bg-white/10"><span className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-violet to-cyan" style={{ width: `${Math.min(100, (budget.today_usd / Math.max(0.0001, budget.daily_limit_usd)) * 100)}%` }} /></span>
                 </Link>
+              )}
+              {engineBusy && (
+                <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-cyan/10 px-2.5 py-1 text-xs text-[#a6f1ff] ring-1 ring-cyan/30" title="NEXUS выполняет фоновую задачу на этом устройстве. Остальные действия выполнятся сразу после неё.">
+                  <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-cyan text-cyan" /> <span className="hidden sm:inline">Фоновая задача…</span>
+                </span>
               )}
               {approvals > 0 && (
                 <Link href="/clients/?tab=approvals" className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-violet/15 px-2.5 py-1 text-xs text-[#d9ccff] ring-1 ring-violet/45 shadow-[0_0_16px_-6px_rgba(137,87,255,0.9)]">

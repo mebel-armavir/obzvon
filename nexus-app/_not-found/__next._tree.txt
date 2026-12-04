@@ -1,0 +1,4 @@
+:HL["/obzvon/nexus-app/_next/static/chunks/1n_xp3_fbqwl4.css","style"]
+2:[["children",{"s":"__PAGE__","h":160}]]
+1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
+0:{"b":"OPwaKE1xiZ93iCt6-HS25","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

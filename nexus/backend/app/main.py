@@ -53,6 +53,10 @@ def create_app() -> FastAPI:
 
     for r in (auth.router, core.router, business.router, system.router):
         app.include_router(r)
+    if get_settings().device_mode:
+        from .routers import device
+        device.load_secrets()
+        app.include_router(device.router)
 
     front = Path(get_settings().frontend_dir)
     if front.exists():

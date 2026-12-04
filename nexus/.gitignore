@@ -12,3 +12,4 @@ frontend/next-env.d.ts
 .venv-local/
 **/*.db-wal
 **/*.db-shm
+device/.cache/

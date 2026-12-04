@@ -22,6 +22,27 @@
 Перенос данных между базами (`services/dbcopy.py`, команда `migrate-from`): схема цели создаётся теми же
 миграциями, таблицы копируются по порядку зависимостей, затем сверяется число строк в каждой таблице.
 
+## Режим iPad / браузер — без сервера (`device/`, сборка в `nexus-app/`)
+
+```
+Safari (iPad)
+ ├─ интерфейс (тот же Next.js, статическая сборка с basePath /obzvon/nexus-app)
+ │    └─ lib/api.ts → вместо fetch('/api/…') сообщение в Web Worker (lib/device.ts)
+ ├─ Web Worker engine/nexus-worker.mjs
+ │    └─ Pyodide (Python 3.14 в WebAssembly) + тот же backend/app (FastAPI, SQLAlchemy, alembic)
+ │         запросы вызываются в памяти через httpx.ASGITransport (device/engine.py)
+ │         исходящие запросы (Claude, Telegram) — синхронный XMLHttpRequest
+ │         фоновая работа: bg_step() каждые 4 с, только пока приложение открыто
+ ├─ /data (IDBFS → IndexedDB): nexus.db, .secret_key, device-secrets.json, backups/, published/
+ └─ sw.js: кэш интерфейса и движка — открывается без интернета
+```
+
+Отличия включаются переменной `DEVICE_MODE=true`: маршруты `/api/device/*` (первый вход владельца, ключи
+в `device-secrets.json` — значения никогда не возвращаются, скачивание копии и восстановление из файла),
+Claude вызывается напрямую по HTTP (`RawAnthropicProvider`, заголовок для запросов из браузера), пароль —
+PBKDF2-SHA256 (в Pyodide нет scrypt), без WAL. Сборка: `python device/build.py` (интерфейс + Pyodide и нужные пакеты +
+zip бэкенда + manifest.json). Не проверено в реальном Safari (только Chromium).
+
 ## Необязательный режим — свой сервер (Docker)
 
 ```

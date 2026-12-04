@@ -1,0 +1,12 @@
+{
+ "version": "20261204170014",
+ "backend": "backend-99a59c7137.zip",
+ "wheels": [
+  "alembic-1.20.1-py3-none-any.whl",
+  "mako-1.4.3-py3-none-any.whl",
+  "pydantic_settings-2.16.4-py3-none-any.whl",
+  "python_dotenv-1.2.4-py3-none-any.whl",
+  "python_multipart-0.0.34-py3-none-any.whl"
+ ],
+ "pyodide": "314.0.8"
+}

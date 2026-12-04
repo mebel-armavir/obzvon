@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { CostArea, HBars } from "@/components/charts";
 import { lookFor, STATE_META, type AgentState } from "@/components/three/looks";
 import { Badge, Button, Card, Empty, ErrorBox, Gauge, Notice, Progress, Readout, Spinner, Stat, StatusBadge, cx } from "@/components/ui";
+import { DEVICE } from "@/lib/device";
 import { fmtDate, fmtRub, fmtUsd } from "@/lib/api";
 import { CORE_LABEL, coreStateFrom } from "@/lib/core";
 import { useApi } from "@/lib/hooks";
@@ -39,9 +40,9 @@ export default function Dashboard() {
       <section className="panel hud-corners relative mb-5 overflow-hidden rounded-[28px]">
         <i className="hc tl" /><i className="hc tr" /><i className="hc bl" /><i className="hc br" />
         <div className="scanline pointer-events-none absolute inset-0 opacity-30" />
-        <div className="relative grid lg:grid-cols-[minmax(260px,1fr)_minmax(420px,1.5fr)_minmax(260px,1fr)]">
+        <div className="relative grid xl:grid-cols-[minmax(260px,1fr)_minmax(420px,1.5fr)_minmax(260px,1fr)]">
           {/* Левая колонка: статус ядра */}
-          <div className="relative z-10 order-2 flex flex-col gap-5 p-5 sm:p-7 lg:order-1">
+          <div className="relative z-10 order-2 flex flex-col gap-5 p-5 sm:p-7 xl:order-1">
             <div>
               <div className="label-hud mb-2 flex items-center gap-2"><span className="h-px w-6 bg-cyan" />NX-00 · главный ИИ</div>
               <h1 className="font-display text-3xl font-bold leading-none text-white sm:text-4xl"><span className="text-gradient">NEXUS</span> CORE</h1>
@@ -73,7 +74,7 @@ export default function Dashboard() {
           </div>
 
           {/* Центр: интерактивное ядро */}
-          <div className="relative order-1 h-[340px] sm:h-[440px] lg:order-2 lg:h-[560px]">
+          <div className="relative order-1 h-[340px] sm:h-[440px] xl:order-2 xl:h-[560px]">
             <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(closest-side,rgba(52,120,255,0.14),transparent)]" />
             <CoreScene
               state={state}
@@ -138,7 +139,7 @@ export default function Dashboard() {
 
       {!d.ai.ready && (
         <Notice tone="warn" icon={<AlertTriangle className="h-5 w-5" />} className="mb-5">
-          <b>ИИ не подключён.</b> Агенты не будут работать, пока не задан ключ <code className="mono">ANTHROPIC_API_KEY</code> в файле <code className="mono">.env</code>.
+          <b>ИИ не подключён.</b> Агенты не будут работать, пока не задан ключ Claude{DEVICE ? <> — добавьте его в <Link className="underline" href="/settings/#keys">«Настройки → Ключи»</Link>. </> : <>: <code className="mono">ANTHROPIC_API_KEY</code> в файле <code className="mono">.env</code>. </>}
           CRM, финансы, память, подтверждения и отчёты работают и без ИИ. <Link className="text-cyan underline" href="/settings/">Подробнее в настройках</Link>.
         </Notice>
       )}

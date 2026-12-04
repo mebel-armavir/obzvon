@@ -1,3 +1,4 @@
+import sys
 from collections.abc import Iterator
 
 from sqlalchemy import create_engine, event
@@ -20,7 +21,7 @@ def make_engine(url: str):
         def _fk_on(dbapi_conn, _):
             cur = dbapi_conn.cursor()
             cur.execute("PRAGMA foreign_keys=ON")  # внешние ключи в SQLite выключены по умолчанию
-            if ":memory:" not in url:
+            if ":memory:" not in url and sys.platform != "emscripten":  # в браузере WAL недоступен
                 # WAL: сайт и фоновый исполнитель могут читать и писать одновременно, не блокируя друг друга.
                 cur.execute("PRAGMA journal_mode=WAL")
                 cur.execute("PRAGMA synchronous=NORMAL")

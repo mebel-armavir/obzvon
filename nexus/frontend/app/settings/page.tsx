@@ -1,9 +1,10 @@
 "use client";
-import { Archive, Bell, Bot, Cable, Gauge as GaugeIcon, HardDrive, KeyRound, MonitorCog, Radar, Save, Settings, ShieldCheck } from "lucide-react";
+import { Archive, Bell, Download, Upload, Bot, Cable, Gauge as GaugeIcon, HardDrive, KeyRound, MonitorCog, Radar, Save, Settings, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getGfxMode, setGfxMode } from "@/components/three/gfx";
 import { Badge, Button, ErrorBox, Field, Input, Notice, PageHeader, Segmented, Select, Spinner, Switch, Textarea, cx } from "@/components/ui";
-import { api, fmtDate } from "@/lib/api";
+import { api, apiDownload, fmtDate } from "@/lib/api";
+import { DEVICE } from "@/lib/device";
 import { useAction, useApi } from "@/lib/hooks";
 
 const DAYS = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"];
@@ -12,6 +13,7 @@ const SECTIONS = [
   { id: "budget", l: "Budget Guardian", icon: GaugeIcon },
   { id: "models", l: "ИИ-модели", icon: Bot },
   { id: "reports", l: "Отчёты и уведомления", icon: Bell },
+  ...(DEVICE ? [{ id: "keys", l: "Ключи", icon: KeyRound }] : []),
   { id: "integrations", l: "Подключения", icon: Cable },
   { id: "backups", l: "Резервные копии", icon: Archive },
   { id: "ui", l: "Интерфейс", icon: MonitorCog },
@@ -113,7 +115,9 @@ export default function SettingsPage() {
             </div>
           </Block>
 
-          <Block id="integrations" icon={Cable} title="Подключения" color="#2ee6a6" hint="Ключи хранятся только в файле .env на вашем компьютере (папка NEXUS-AI-data) — в интерфейсе их не видно">
+          {DEVICE && <Keys />}
+
+          <Block id="integrations" icon={Cable} title="Подключения" color="#2ee6a6" hint={DEVICE ? "Ключи вводятся в блоке «Ключи» и хранятся только на этом устройстве" : "Ключи хранятся только в файле .env на вашем компьютере (папка NEXUS-AI-data) — в интерфейсе их не видно"}>
             <ul className="grid gap-2 md:grid-cols-2">
               {data.integrations.map((i: any) => (
                 <li key={i.key} className="flex items-start justify-between gap-3 rounded-xl bg-white/[0.02] p-3 ring-1 ring-white/[0.05]">
@@ -147,6 +151,76 @@ export default function SettingsPage() {
   );
 }
 
+/** Версия для iPad: ключи Claude и Telegram вводятся здесь и хранятся только на устройстве. */
+function Keys() {
+  const { data, reload } = useApi<any>("/device/secrets");
+  const [f, setF] = useState({ anthropic_api_key: "", telegram_bot_token: "", telegram_owner_chat_id: "" });
+  const [saved, setSaved] = useState(false);
+  const a = useAction();
+  const save = (body: Record<string, string>) => a.run(async () => {
+    await api("/device/secrets", { method: "PUT", body });
+    setF({ anthropic_api_key: "", telegram_bot_token: "", telegram_owner_chat_id: "" });
+    setSaved(true);
+    reload();
+    window.dispatchEvent(new Event("nexus:status"));
+  });
+  const filled = Object.fromEntries(Object.entries(f).filter(([, v]) => v.trim()));
+  const Row = ({ k, label, hint, ph }: { k: keyof typeof f; label: string; hint: string; ph: string }) => (
+    <div className="rounded-xl bg-white/[0.02] p-3 ring-1 ring-white/[0.05]">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="text-sm text-slate-100">{label}</span>
+        {data && <Badge tone={data[k] ? "ok" : "warn"}>{data[k] ? "сохранён" : "нет"}</Badge>}
+      </div>
+      <Input type="password" autoComplete="off" placeholder={data?.[k] ? "•••••••• (ввести новый, чтобы заменить)" : ph} value={f[k]} onChange={(e) => { setF({ ...f, [k]: e.target.value }); setSaved(false); }} />
+      <div className="mt-1 flex items-center justify-between gap-2"><span className="text-[11px] text-dim">{hint}</span>
+        {data?.[k] && <button className="text-[11px] text-[#ffb3c1] hover:underline" onClick={() => save({ [k]: "" })}>удалить</button>}</div>
+    </div>
+  );
+  return (
+    <Block id="keys" icon={KeyRound} title="Ключи" color="#8957ff" hint="Хранятся только на этом устройстве и никогда не показываются обратно. Claude — платно по использованию, без абонплаты.">
+      <div className="grid gap-3">
+        {Row({ k: "anthropic_api_key", label: "Ключ Claude (Anthropic API)", hint: "console.anthropic.com → API Keys → Create Key", ph: "sk-ant-…" })}
+        <div className="grid gap-3 md:grid-cols-2">
+          {Row({ k: "telegram_bot_token", label: "Telegram: токен бота (необязательно)", hint: "@BotFather → /newbot", ph: "123456:ABC…" })}
+          {Row({ k: "telegram_owner_chat_id", label: "Telegram: ваш chat id", hint: "узнать у @userinfobot", ph: "123456789" })}
+        </div>
+      </div>
+      <ErrorBox error={a.error} />
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Button variant="primary" busy={a.busy} disabled={!Object.keys(filled).length} onClick={() => save(filled)}><Save className="h-4 w-4" /> Сохранить ключи</Button>
+        {saved && <span className="text-sm text-ok">Сохранено</span>}
+      </div>
+    </Block>
+  );
+}
+
+/** Версия для iPad: скачать копию в «Файлы» / iCloud и восстановить из файла. */
+function DeviceBackup() {
+  const a = useAction();
+  const [done, setDone] = useState<string | null>(null);
+  return (
+    <div className="mt-4 rounded-xl bg-warn/[0.06] p-3 ring-1 ring-warn/20">
+      <p className="text-xs leading-relaxed text-[#ffd79c]">Копии выше хранятся на этом же устройстве. Если удалить приложение или данные Safari — пропадут и они. Раз в неделю нажимайте «Скачать копию» и сохраняйте файл в «Файлы» или iCloud Drive.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant="cyan" busy={a.busy} onClick={() => a.run(async () => setDone(`Скачан файл ${await apiDownload("/device/export", { method: "POST", body: {} })}`))}><Download className="h-4 w-4" /> Скачать копию</Button>
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-sm text-slate-100 ring-1 ring-white/15 transition hover:bg-white/5">
+          <Upload className="h-4 w-4" /> Восстановить из файла…
+          <input type="file" accept=".zip,application/zip" className="hidden" onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (!file || !confirm(`Восстановить данные из «${file.name}»? Текущее состояние сначала сохранится отдельной копией.`)) return;
+            const fd = new FormData();
+            fd.append("file", file);
+            a.run(async () => { const r = await api("/device/restore", { form: fd }); setDone(r.message); });
+          }} />
+        </label>
+      </div>
+      <ErrorBox error={a.error} />
+      {done && <div className="mt-2 text-sm text-ok">{done}</div>}
+    </div>
+  );
+}
+
 function Backups() {
   const { data, reload } = useApi<any>("/backups", 30000);
   const a = useAction();
@@ -175,7 +249,7 @@ function Backups() {
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-dim">Восстановление: закройте NEXUS и выполните в папке nexus команду <span className="mono text-slate-300">python nexus.py restore ИМЯ_ФАЙЛА.zip</span> (текущее состояние сначала сохранится отдельной копией). Для надёжности иногда копируйте папку копий на флешку или в облако.</p>
+          {DEVICE ? <DeviceBackup /> : <p className="mt-3 text-xs text-dim">Восстановление: закройте NEXUS и выполните в папке nexus команду <span className="mono text-slate-300">python nexus.py restore ИМЯ_ФАЙЛА.zip</span> (текущее состояние сначала сохранится отдельной копией). Для надёжности иногда копируйте папку копий на флешку или в облако.</p>}
         </>
       )}
     </Block>

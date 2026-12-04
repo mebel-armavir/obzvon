@@ -305,6 +305,17 @@ def automation(db: Session = Depends(get_db)):
 
 def integrations(db: Session) -> list[dict]:
     cfg = get_settings()
+    if cfg.device_mode:  # версия для iPad: ключи вводятся в интерфейсе, часть каналов в браузере недоступна
+        na = "недоступно в версии для iPad"
+        return [
+            {"key": "anthropic", "name": "Claude (Anthropic API)", "configured": bool(cfg.anthropic_api_key),
+             "need": "ключ с console.anthropic.com → «Настройки → Ключи»"},
+            {"key": "telegram", "name": "Уведомления в Telegram", "configured": bool(cfg.telegram_bot_token and cfg.telegram_owner_chat_id),
+             "need": "токен бота и chat id → «Настройки → Ключи»"},
+            {"key": "whatsapp", "name": "WhatsApp", "configured": False, "need": "ручной режим: wa.me с готовым текстом, отправляете сами"},
+            {"key": "email", "name": "Почта (SMTP)", "configured": False, "need": na},
+            {"key": "ollama", "name": "Ollama (локальная модель)", "configured": False, "need": na},
+        ]
     return [
         {"key": "anthropic", "name": "Claude (Anthropic API)", "configured": bool(cfg.anthropic_api_key),
          "need": "ANTHROPIC_API_KEY — ключ с console.anthropic.com"},
