@@ -35,6 +35,7 @@ def summary(db: Session, usd_rub: float | None = None) -> dict:
     ai_months: dict[str, float] = defaultdict(float)
     for created, cost in db.query(ApiUsage.created_at, ApiUsage.cost_usd).all():
         ai_months[created.strftime("%Y-%m")] += float(cost or 0)
+    ai_by_model = {k: round(float(v or 0), 4) for k, v in db.query(ApiUsage.model, func.sum(ApiUsage.cost_usd)).group_by(ApiUsage.model)}
     ai_by_agent = {k: float(v or 0) for k, v in db.query(ApiUsage.agent_key, func.sum(ApiUsage.cost_usd)).group_by(ApiUsage.agent_key)}
     by_project: dict[str, dict[str, float]] = defaultdict(lambda: {"income": 0.0, "expense": 0.0})
     for pid, kind, total in (db.query(FinanceTransaction.project_id, FinanceTransaction.kind, func.sum(FinanceTransaction.amount))
@@ -52,6 +53,7 @@ def summary(db: Session, usd_rub: float | None = None) -> dict:
         "ai_cost_usd_total": round(ai_total, 4),
         "ai_cost_by_month": [{"month": k, "usd": round(v, 4)} for k, v in sorted(ai_months.items())],
         "ai_cost_by_agent": ai_by_agent,
+        "ai_cost_by_model": ai_by_model,
         "by_project": by_project,
         "recurring_expenses": upcoming,
         "note": "Факт, ожидаемые платежи, прогнозы и гипотезы не суммируются между собой. Расходы на ИИ — в USD по фактическим токенам.",

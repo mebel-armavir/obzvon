@@ -8,6 +8,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..agents import registry
+from ..agents.tools import SCHEMAS as TOOL_SCHEMAS
 from ..agents.runner import MissionInterrupted
 from ..ai import gateway
 from ..ai.providers import LLMError
@@ -15,7 +16,7 @@ from ..db import get_db
 from ..deps import current_user, owner
 from ..models import Agent, AgentSetting, ApiUsage, Conversation, Mission, Task, TaskResult
 from ..security import limiter
-from ..services import budget, chat, dashboard, missions
+from ..services import agent_state, budget, chat, dashboard, missions
 from ..services.audit import audit
 from ..services.budget import BudgetBlocked
 
@@ -26,6 +27,25 @@ router = APIRouter(prefix="/api", tags=["core"], dependencies=[Depends(current_u
 def get_dashboard(db: Session = Depends(get_db)):
     data = dashboard.overview(db)
     data["ai"] = gateway.provider_status(db)
+    ai = data["ai"]
+    ai_ready = ai["anthropic_configured"] if ai["provider"] == "anthropic" else ai["ollama_configured"]
+    data["ai"]["ready"] = ai_ready
+    data["ai"]["core_model"] = gateway.model_for(db, "power")
+    last = agent_state.last_tasks(db)
+    planning = agent_state.planning_missions(db)
+    states = []
+    for a in registry.AGENTS:
+        row = db.query(Agent).filter_by(key=a.key).first()
+        enabled = row.settings.enabled if row and row.settings else True
+        states.append({"key": a.key, "name": a.name, "enabled": enabled,
+                       "state": agent_state.state_for(a.key, enabled, ai_ready, last.get(a.key), planning)})
+    data["agents"] = {"total": len(registry.AGENTS) + len(registry.COUNCIL), "team": states,
+                      "enabled": sum(1 for x in states if x["enabled"]),
+                      "working": sum(1 for x in states if x["state"] in ("working", "thinking"))}
+    data["core_state"] = next(x["state"] for x in states if x["key"] == "core")
+    names = {a.key: a.name for a in registry.AGENTS + registry.COUNCIL}
+    data["recent_activity"] = [{"agent_key": t.agent_key, "agent": names.get(t.agent_key, t.agent_key)} | agent_state.task_brief(t)
+                               for t in db.query(Task).order_by(Task.id.desc()).limit(8)]
     since = datetime.now(timezone.utc) - timedelta(days=14)
     rows = db.query(ApiUsage.created_at, ApiUsage.cost_usd).filter(ApiUsage.created_at >= since).all()
     by_day: dict[str, float] = {}
@@ -103,6 +123,11 @@ def list_agents(db: Session = Depends(get_db)):
     calls = dict(db.query(ApiUsage.agent_key, func.count()).group_by(ApiUsage.agent_key))
     running = {t.agent_key for t in db.query(Task).filter_by(status="running")}
     tasks_done = dict(db.query(Task.agent_key, func.count()).filter(Task.status == "done").group_by(Task.agent_key))
+    tasks_failed = dict(db.query(Task.agent_key, func.count()).filter(Task.status == "failed").group_by(Task.agent_key))
+    last = agent_state.last_tasks(db)
+    planning = agent_state.planning_missions(db)
+    ai = gateway.provider_status(db)
+    ai_ready = ai["anthropic_configured"] if ai["provider"] == "anthropic" else ai["ollama_configured"]
     out = []
     for a in registry.AGENTS + registry.COUNCIL:
         row = db.query(Agent).filter_by(key=a.key).first()
@@ -113,7 +138,11 @@ def list_agents(db: Session = Depends(get_db)):
                     "daily_limit_usd": float(s.daily_limit_usd) if s else a.budget_usd,
                     "max_iterations": s.max_iterations if s else 8,
                     "spent_today_usd": float(spent.get(a.key) or 0), "spent_total_usd": float(total.get(a.key) or 0),
-                    "calls": calls.get(a.key, 0), "tasks_done": tasks_done.get(a.key, 0), "busy": a.key in running})
+                    "calls": calls.get(a.key, 0), "tasks_done": tasks_done.get(a.key, 0), "tasks_failed": tasks_failed.get(a.key, 0),
+                    "busy": a.key in running, "instructions": a.instructions,
+                    "tool_info": [{"name": t, "description": TOOL_SCHEMAS[t]["description"]} for t in a.tools if t in TOOL_SCHEMAS],
+                    "state": agent_state.state_for(a.key, s.enabled if s else True, ai_ready, last.get(a.key), planning),
+                    "last_task": agent_state.task_brief(last.get(a.key))})
     return out
 
 

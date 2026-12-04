@@ -118,10 +118,17 @@ def get_finance(db: Session = Depends(get_db)):
 
 
 @router.get("/finance/transactions")
-def list_tx(nature: str | None = None, db: Session = Depends(get_db)):
+def list_tx(nature: str | None = None, kind: str | None = None, date_from: date | None = None, date_to: date | None = None,
+            db: Session = Depends(get_db)):
     q = db.query(FinanceTransaction)
     if nature:
         q = q.filter(FinanceTransaction.nature == nature)
+    if kind:
+        q = q.filter(FinanceTransaction.kind == kind)
+    if date_from:
+        q = q.filter(FinanceTransaction.occurred_on >= date_from)
+    if date_to:
+        q = q.filter(FinanceTransaction.occurred_on <= date_to)
     return [finance.tx_dict(t) for t in q.order_by(FinanceTransaction.occurred_on.desc(), FinanceTransaction.id.desc()).limit(1000)]
 
 

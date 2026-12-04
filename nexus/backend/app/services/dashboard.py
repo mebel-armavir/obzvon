@@ -35,5 +35,11 @@ def overview(db: Session) -> dict:
         "reminders": [{"lead_id": l.id, "name": l.company.name, "next_action": l.next_action,
                        "at": l.next_action_at.isoformat()} for l in reminders],
         "budget": budget.status(db),
+        "recent_leads": [{"id": l.id, "name": l.company.name, "city": l.company.city, "category": l.company.category,
+                          "stage": l.stage, "created_at": l.created_at.isoformat()}
+                         for l in db.query(Lead).order_by(Lead.created_at.desc(), Lead.id.desc()).limit(6)],
+        "recent_notifications": [{"id": n.id, "title": n.title, "level": n.level, "link": n.link, "read": n.read,
+                                  "created_at": n.created_at.isoformat()}
+                                 for n in db.query(Notification).order_by(Notification.id.desc()).limit(6)],
         "finance": {"actual": fin["actual"], "ai_cost_usd_total": fin["ai_cost_usd_total"]},
     }

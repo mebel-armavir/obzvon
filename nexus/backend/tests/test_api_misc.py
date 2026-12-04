@@ -35,3 +35,23 @@ def test_input_validation(auth):
     assert auth.post("/api/missions", json={"title": "x", "description": "y"}).status_code == 422
     assert auth.post("/api/missions", json={"title": "abc", "description": "def", "budget_usd": 1000}).status_code == 422
     assert auth.post("/api/crm/hunt", json={"niche": "кухни", "city": "Армавир", "count": 500}).status_code == 422
+
+
+def test_dashboard_agent_states_are_honest(auth, db):
+    from app.models import Task
+    d = auth.get("/api/dashboard").json()
+    # ИИ в тестах не подключён по ключу → агенты честно «не в сети»
+    assert d["core_state"] in ("offline", "ready")
+    assert d["agents"]["total"] >= 16 and "recent_activity" in d and "recent_leads" in d
+    db.add(Task(agent_key="hunter", instruction="Найти компании", status="running"))
+    db.commit()
+    agents = {a["key"]: a for a in auth.get("/api/agents").json()}
+    assert agents["hunter"]["busy"] and agents["hunter"]["last_task"]["status"] == "running"
+    assert auth.get("/api/dashboard").json()["recent_activity"][0]["agent"] == "Искатель клиентов"
+
+
+def test_finance_tx_date_filter_and_model_costs(auth):
+    for d in ("2026-01-10", "2026-03-10"):
+        auth.post("/api/finance/transactions", json={"kind": "income", "nature": "actual", "amount": 100, "category": "x", "occurred_on": d})
+    assert len(auth.get("/api/finance/transactions?date_from=2026-02-01").json()) == 1
+    assert "ai_cost_by_model" in auth.get("/api/finance").json()

@@ -2,7 +2,7 @@
 import { Check, ExternalLink, ShieldAlert, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Badge, Button, Card, Empty, ErrorBox, Spinner, StatusBadge, Tabs } from "./ui";
+import { Badge, Button, Empty, ErrorBox, Notice, Spinner, StatusBadge, Tabs } from "./ui";
 import { api, fmtDate } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 
@@ -14,10 +14,9 @@ export function ApprovalsPanel() {
   const { data, reload } = useApi<any[]>(`/approvals?status=${status}`, 10000);
   return (
     <>
-      <div className="mb-4 flex gap-3 rounded-2xl bg-violet/10 p-4 text-sm text-violet-100 ring-1 ring-violet/30">
-        <ShieldAlert className="h-5 w-5 shrink-0" />
+      <Notice tone="violet" icon={<ShieldAlert className="h-5 w-5" />} className="mb-4">
         Агенты не могут отправлять сообщения, публиковать или платить. Они только готовят действие — выполнить его можете только вы. Молчание не считается согласием.
-      </div>
+      </Notice>
       <Tabs value={status} onChange={setStatus} items={[{ key: "pending", label: "Ожидают решения" }, { key: "all", label: "История" }]} />
       {!data ? <Spinner /> : data.length === 0 ? <Empty>Запросов нет</Empty> : <div className="space-y-3">{data.map((a) => <ApprovalCard key={a.id} a={a} onDone={reload} />)}</div>}
     </>
@@ -34,14 +33,15 @@ function ApprovalCard({ a, onDone }: { a: any; onDone: () => void }) {
     onDone();
   });
   return (
-    <Card className="p-4">
+    <article className={`panel relative overflow-hidden rounded-[22px] p-4 sm:p-5 ${a.status === "pending" ? "ring-1 ring-warn/30" : ""}`}>
+      {a.status === "pending" && <span className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-warn to-transparent" />}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={a.status} label={STATUS[a.status]} />
           <Badge tone="violet">{a.action_label}</Badge>
-          <span className="text-xs text-slate-500">#{a.id} · {fmtDate(a.created_at)} · запросил: {a.requested_by}</span>
+          <span className="mono text-[11px] text-dim">#{a.id} · {fmtDate(a.created_at)} · запросил: {a.requested_by}</span>
         </div>
-        {a.mission_id && <Link href={`/missions/?id=${a.mission_id}`} className="text-xs text-violet-300 hover:underline">Миссия #{a.mission_id}</Link>}
+        {a.mission_id && <Link href={`/missions/?id=${a.mission_id}`} className="text-xs text-cyan hover:underline">Миссия #{a.mission_id}</Link>}
       </div>
       <div className="mb-3 text-base font-medium text-white">{a.title}</div>
       <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
@@ -51,7 +51,7 @@ function ApprovalCard({ a, onDone }: { a: any; onDone: () => void }) {
         <Item k="Стоимость отправки" v={a.cost_estimate || "—"} />
         <Item k="Причина обращения" v={a.reason || "—"} wide />
       </dl>
-      <div className="mt-3 whitespace-pre-wrap rounded-xl bg-black/40 p-3 text-sm text-slate-200 ring-1 ring-white/5">{a.description}</div>
+      <div className="mt-3 whitespace-pre-wrap rounded-xl bg-black/40 p-3 text-sm leading-relaxed text-slate-200 ring-1 ring-white/[0.06]">{a.description}</div>
       <div className="mt-3 rounded-xl bg-warn/10 p-3 text-sm text-amber-200 ring-1 ring-warn/20"><b>Последствия: </b>{a.consequences}</div>
       {result && (
         <div className="mt-3 rounded-xl bg-white/[0.04] p-3 text-sm">
@@ -63,15 +63,15 @@ function ApprovalCard({ a, onDone }: { a: any; onDone: () => void }) {
       )}
       <ErrorBox error={act.error} />
       {a.status === "pending" && (
-        <div className="mt-4 flex gap-2">
+        <div className="mt-4 flex flex-wrap gap-2">
           <Button variant="ok" busy={act.busy} onClick={() => decide("approve")}><Check className="h-4 w-4" /> Подтвердить и выполнить</Button>
           <Button variant="danger" busy={act.busy} onClick={() => decide("reject")}><X className="h-4 w-4" /> Отклонить</Button>
         </div>
       )}
-    </Card>
+    </article>
   );
 }
 
 function Item({ k, v, wide }: { k: string; v: React.ReactNode; wide?: boolean }) {
-  return <div className={wide ? "sm:col-span-2" : ""}><dt className="text-xs text-slate-500">{k}</dt><dd className="text-slate-200">{v}</dd></div>;
+  return <div className={wide ? "sm:col-span-2" : ""}><dt className="label-hud !text-[9.5px]">{k}</dt><dd className="text-slate-200">{v}</dd></div>;
 }
